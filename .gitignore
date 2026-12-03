@@ -1,6 +1,5 @@
 node_modules/
 dist/
-resources/ejs/
 resources/ejs.new/
 *.log
 npm-debug.log*

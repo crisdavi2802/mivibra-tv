@@ -102,6 +102,10 @@ Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d
 `dist/` contiene únicamente los archivos de publicación: los cinco paquetes, `SHA256SUMS`,
 `LEEME.txt` y `RELEASE-1.0.595.md`. Los intermedios de compilación se eliminaron.
 
+El repositorio incluye el árbol completo y `resources/ejs` (EmulatorJS y sus núcleos), por lo que la
+rama `linux-1.0.595` compila sin descargas adicionales. La guía está en `COMPILAR.md`. También se
+adjuntan al release los archivos `MiVibraTV-Linux-1.0.595-codigo-fuente.tar.gz` y `.zip`.
+
 ## Pendiente / recomendado
 
 - Probar en la versión final la reproducción interna, EmulatorJS, el mando en `8765` y los mensajes al intentar reproductor/emulador externo (el código está implementado y bloqueado por `IS_FLATPAK`).

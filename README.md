@@ -17,10 +17,14 @@ Los instaladores están en la release [`linux-1.0.595`](https://github.com/crisd
 - `MiVibraTV-Linux-1.0.595-x64.pacman` (Arch/Manjaro)
 - `MiVibraTV-Linux-1.0.595-x86_64.flatpak` (aislamiento reforzado)
 - `SHA256SUMS`, `LEEME.txt` y `RELEASE-1.0.595.md`
+- `MiVibraTV-Linux-1.0.595-codigo-fuente.tar.gz` y `.zip` (código completo listo para compilar)
 
 Este repositorio es un fork de [`simank19/mivibra-tv`](https://github.com/simank19/mivibra-tv). La rama
 `main` conserva el proyecto oficial y esta rama, `linux-1.0.595`, contiene el port para Linux. Los
 cambios y verificaciones están documentados en [`CAMBIOS-INTEGRADOS/README.md`](CAMBIOS-INTEGRADOS/README.md).
+
+El árbol ya incluye `resources/ejs` (EmulatorJS y sus núcleos), así que se puede compilar sin descargas
+adicionales. Instrucciones completas en [`COMPILAR.md`](COMPILAR.md).
 
 ## Qué incluye
 
@@ -57,10 +61,12 @@ sudo apt install vlc
 ## Desarrollo
 
 ```bash
-npm install
-npm run ejs      # descarga EmulatorJS y los núcleos a resources/ejs
+npm ci           # instala dependencias
 npm start        # inicia con Electron
 ```
+
+`resources/ejs` ya está incluido en el repositorio; `npm run ejs` solo hace falta si quieres volver a
+descargar EmulatorJS. La guía de compilación completa está en [`COMPILAR.md`](COMPILAR.md).
 
 `resources/www/config.js` se versiona con placeholders, igual que el repositorio oficial, para no publicar
 credenciales. Los instaladores del release ya incluyen la configuración oficial extraída de la interfaz

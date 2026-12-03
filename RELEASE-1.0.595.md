@@ -17,6 +17,8 @@ Repositorio: [`crisdavi2802/mivibra-tv`](https://github.com/crisdavi2802/mivibra
 | `MiVibraTV-Linux-1.0.595-x86_64.rpm` | Fedora/openSUSE | `sudo rpm -i archivo.rpm` |
 | `MiVibraTV-Linux-1.0.595-x64.pacman` | Arch/Manjaro | `sudo pacman -U archivo.pacman` |
 | `MiVibraTV-Linux-1.0.595-x86_64.flatpak` | Flatpak | Aislamiento reforzado |
+| `MiVibraTV-Linux-1.0.595-codigo-fuente.tar.gz` | Código fuente | Árbol completo listo para compilar |
+| `MiVibraTV-Linux-1.0.595-codigo-fuente.zip` | Código fuente | Igual, para Windows/zip |
 | `SHA256SUMS` | Checksums | Verificación de descargas |
 
 ## Instalación
@@ -74,6 +76,20 @@ en `~/.var/app/co.mivibra.tv.linux/config/MiVibra TV`.
 ```bash
 sha256sum -c SHA256SUMS
 ```
+
+## Código fuente
+
+El árbol completo, incluido `resources/ejs`, está en la rama `linux-1.0.595` y en los archivos
+`codigo-fuente` de este release:
+
+```bash
+tar xzf MiVibraTV-Linux-1.0.595-codigo-fuente.tar.gz
+cd MiVibraTV-Linux-1.0.595
+npm ci
+npm run dist
+```
+
+Guía completa en `COMPILAR.md`.
 
 ## Notas
 
