@@ -14,6 +14,15 @@ FILES=(
   "MiVibraTV-Linux-${VERSION}-x86_64.flatpak"
 )
 
+# Los archivos de código fuente son opcionales: se incluyen si existen.
+EXTRA=(
+  "MiVibraTV-Linux-${VERSION}-codigo-fuente.tar.gz"
+  "MiVibraTV-Linux-${VERSION}-codigo-fuente.zip"
+)
+for f in "${EXTRA[@]}"; do
+  [ -f "$DIST/$f" ] && FILES+=("$f")
+done
+
 missing=0
 for f in "${FILES[@]}"; do
   if [ ! -f "$DIST/$f" ]; then

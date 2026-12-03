@@ -118,4 +118,5 @@ bb624eb65fe45ad43fafe44bc266a6c6e675b73483b98411f89ad79e1d1a0a52  MiVibraTV-Linu
 257ac31d55f60d3f06b59664f2fff3ba87daef1c1e1e99429427e88051adc58a  MiVibraTV-Linux-1.0.595-x86_64.flatpak
 ```
 
-También están en `dist/SHA256SUMS` para verificar con `sha256sum -c SHA256SUMS`.
+Los checksums de los archivos de código fuente también están en el `SHA256SUMS` del release. Verifica
+todo con `sha256sum -c SHA256SUMS`.
