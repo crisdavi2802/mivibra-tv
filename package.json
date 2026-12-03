@@ -1,0 +1,137 @@
+{
+  "name": "mivibra-tv-linux-puro",
+  "productName": "MiVibra TV",
+  "version": "1.0.595",
+  "description": "MiVibra TV para Linux: tus listas, películas, series, YouTube y juegos clásicos. Port no oficial del escritorio oficial 1.0.595 (GPL-3.0), sin listas ni addons añadidos.",
+  "author": "MiVibra Grupo Empresarial",
+  "license": "GPL-3.0",
+  "main": "main.js",
+  "desktopName": "mivibra-tv.desktop",
+  "homepage": "https://github.com/simank19/mivibra-tv",
+  "scripts": {
+    "start": "electron .",
+    "ejs": "node scripts/fetch-ejs.js",
+    "dist": "electron-builder --linux AppImage deb rpm pacman --x64 --publish never",
+    "build:appimage": "electron-builder --linux AppImage --x64 --publish never",
+    "build:deb": "electron-builder --linux deb --x64 --publish never",
+    "build:rpm": "electron-builder --linux rpm --x64 --publish never",
+    "build:pacman": "electron-builder --linux pacman --x64 --publish never",
+    "build:flatpak": "bash flatpak/build-flatpak.sh",
+    "release:checksums": "bash scripts/release-checksums.sh"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "ffmpeg-static": "^5.3.0",
+    "hls.js": "^1.5.17",
+    "mpegts.js": "^1.7.3",
+    "sax": "^1.4.1",
+    "tesseract.js": "^5.1.1",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "45.2.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "co.mivibra.tv.linux",
+    "productName": "MiVibra TV",
+    "copyright": "MiVibra Grupo Empresarial",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "player-preload.js",
+      "game-preload.js",
+      "lib/**",
+      "web/**",
+      "assets/icon.png",
+      "LICENSE",
+      "README.md",
+      "NOTICE",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@tesseract.js-data/**",
+      "node_modules/ffmpeg-static/**"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/www",
+        "to": "www"
+      },
+      {
+        "from": "resources/neogeo.json",
+        "to": "neogeo.json"
+      },
+      {
+        "from": "resources/intro.ogg",
+        "to": "intro.ogg"
+      },
+      {
+        "from": "resources/ejs",
+        "to": "ejs"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm",
+        "pacman"
+      ],
+      "category": "AudioVideo;Video;",
+      "maintainer": "MiVibra TV Linux Port",
+      "executableName": "mivibra-tv",
+      "syncDesktopName": true,
+      "icon": "build/icon.png",
+      "synopsis": "MiVibra TV para Linux (port no oficial)",
+      "description": "Port no oficial para Linux de MiVibra TV basado en el escritorio oficial (GPL-3.0). Incluye reproducción HLS/MPEG-TS, juegos con EmulatorJS, consolas modernas con emuladores del sistema y el celular como mando. Optimizado para bajo consumo de CPU/RAM.",
+      "desktop": {
+        "entry": {
+          "Name": "MiVibra TV",
+          "Comment": "Tus listas, películas, series, YouTube y juegos clásicos",
+          "Categories": "AudioVideo;Video;Player;"
+        }
+      }
+    },
+    "deb": {
+      "depends": [
+        "ffmpeg",
+        "p7zip-full"
+      ],
+      "afterInstall": "build/after-install.sh",
+      "afterRemove": "build/after-remove.sh",
+      "packageCategory": "video"
+    },
+    "rpm": {
+      "depends": [
+        "ffmpeg",
+        "p7zip"
+      ],
+      "compression": "gzip",
+      "afterInstall": "build/after-install.sh",
+      "afterRemove": "build/after-remove.sh"
+    },
+    "pacman": {
+      "depends": [
+        "ffmpeg",
+        "p7zip"
+      ],
+      "afterInstall": "build/after-install.sh",
+      "afterRemove": "build/after-remove.sh"
+    },
+    "appImage": {
+      "artifactName": "MiVibraTV-Linux-${version}-${arch}.${ext}"
+    },
+    "artifactName": "MiVibraTV-Linux-${version}-${arch}.${ext}"
+  },
+  "overrides": {
+    "wasm-feature-detect": "1.6.2"
+  }
+}

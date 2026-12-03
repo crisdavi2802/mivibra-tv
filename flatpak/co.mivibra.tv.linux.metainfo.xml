@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>co.mivibra.tv.linux</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>MiVibra TV</name>
+  <summary>Todo en un solo lugar: TV, películas, series, música, lectura y juegos</summary>
+  <description>
+    <p>MiVibra TV es un port no oficial para Linux basado en el escritorio oficial del proyecto MiVibra TV (GPL-3.0).</p>
+    <p>Incluye reproducción HLS y MPEG-TS, archivos MP4/MKV/WebM/AVI, juegos con EmulatorJS, el celular como mando y arreglo de audio con ffmpeg.</p>
+    <p>Esta variante Flatpak usa un aislamiento reforzado: no tiene acceso a la carpeta personal, solo a las carpetas multimedia estándar en modo lectura y a los portales del sistema. Los reproductores y emuladores externos del sistema no se pueden ejecutar desde el sandbox.</p>
+  </description>
+  <launchable type="desktop-id">co.mivibra.tv.linux.desktop</launchable>
+  <url type="homepage">https://github.com/simank19/mivibra-tv</url>
+  <url type="bugtracker">https://github.com/simank19/mivibra-tv/issues</url>
+  <developer id="co.mivibra.tv">
+    <name>MiVibra TV Linux Port</name>
+  </developer>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">mild</content_attribute>
+    <content_attribute id="violence-fantasy">mild</content_attribute>
+    <content_attribute id="violence-realistic">mild</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">mild</content_attribute>
+    <content_attribute id="drugs-alcohol">mild</content_attribute>
+    <content_attribute id="sex-nudity">mild</content_attribute>
+    <content_attribute id="sex-themes">mild</content_attribute>
+    <content_attribute id="language-profanity">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="1.0.595" date="2026-12-01"/>
+  </releases>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <keywords>
+    <keyword>TV</keyword>
+    <keyword>video</keyword>
+    <keyword>películas</keyword>
+    <keyword>series</keyword>
+    <keyword>música</keyword>
+    <keyword>juegos</keyword>
+  </keywords>
+  <provides>
+    <binary>mivibra-tv</binary>
+  </provides>
+</component>

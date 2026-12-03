@@ -1,0 +1,46 @@
+MiVibra TV para Linux (port puro)
+=================================
+
+Este proyecto es un port no oficial para Linux de MiVibra TV.
+
+Proyecto original:
+  MiVibra TV — MiVibra Grupo Empresarial
+  https://github.com/simank19/mivibra-tv
+
+Base utilizada:
+  - Código oficial de escritorio (carpeta desktop/) del repositorio original.
+  - Interfaz y recursos oficiales de MiVibra TV 1.0.595 (interfaz oficial del instalador PC y del APK),
+    sin listas, canales, addons ni contenido añadido.
+  - Licencia GPL-3.0 del proyecto original (ver LICENSE).
+
+Modificaciones de este port:
+  - Adaptación de rutas y recursos a Linux (resources/www, resources/ejs, binarios del sistema).
+  - Detección de emuladores nativos de Linux y Flatpak.
+  - Soporte de RetroArch nativo, Flatpak y Snap, con búsqueda de núcleos en las rutas de Linux.
+  - Reproductor externo VLC/mpv/Celluloid/Haruna/SMPlayer/Totem.
+  - Uso de ffmpeg y 7z del sistema.
+  - Actualización automática de Windows deshabilitada en Linux.
+  - Optimizaciones de bajo consumo: throttling dinámico, flags de Chromium, VAAPI condicional,
+    limpieza de caché en reposo y cierre de la ventana oculta de carátulas.
+  - Empaquetado con electron-builder para AppImage, deb, rpm y pacman.
+  - Variante Flatpak con aislamiento reforzado (org.electronjs.Electron2.BaseApp + zypak),
+    sin acceso a la carpeta personal y con carpetas multimedia en solo lectura.
+
+Componentes de terceros incluidos o utilizados:
+  - Electron (MIT).
+  - electron-builder (MIT).
+  - hls.js (Apache-2.0).
+  - mpegts.js (Apache-2.0).
+  - EmulatorJS y sus núcleos (GPL-3.0 y licencias por núcleo; se descargan con scripts/fetch-ejs.js).
+  - tesseract.js y @tesseract.js-data/eng (Apache-2.0).
+  - sax (ISC), ws (MIT).
+  - ffmpeg-static (GPL/LGPL según compilación) y ffmpeg del sistema.
+  - 7-Zip/p7zip del sistema (LGPL y licencias asociadas). La variante Flatpak incluye el binario
+    oficial 7-Zip 26.06 para Linux x64 (LGPL) desde github.com/ip7z/7zip.
+  - zypak y org.electronjs.Electron2.BaseApp para ejecutar Electron dentro de Flatpak (MIT/BSD).
+
+Las licencias completas de los componentes anteriores están en sus respectivos paquetes de npm y en la
+documentación de cada proyecto. El texto de la GPL-3.0 del proyecto original se conserva en LICENSE.
+
+Este port no oficial no está afiliado a MiVibra Grupo Empresarial más allá del permiso del autor para
+reutilizar su código. Las marcas y nombres pertenecen a sus respectivos titulares.

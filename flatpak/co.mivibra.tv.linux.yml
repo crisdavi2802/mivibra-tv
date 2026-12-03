@@ -1,0 +1,79 @@
+# MiVibra TV para Linux — variante Flatpak con aislamiento reforzado.
+#
+# El sandbox NO tiene acceso a la carpeta personal. Solo se montan en lectura
+# las carpetas multimedia estándar y se usan los portales del sistema para
+# elegir archivos. No se pueden ejecutar VLC/mpv, RetroArch ni emuladores del
+# host: la app usa el reproductor interno, EmulatorJS y ffmpeg/7zip incluidos.
+#
+# Para publicar en Flathub, sustituye la fuente `type: dir` por módulos
+# reproducibles (git/archivo del código) y añade capturas al metainfo.
+
+app-id: co.mivibra.tv.linux
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+command: mivibra-tv.sh
+separate-locales: false
+
+build-options:
+  strip: false
+  no-debuginfo: true
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=pulseaudio
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # Lectura de las carpetas multimedia estándar. Nunca --filesystem=home.
+  - --filesystem=xdg-download:ro
+  - --filesystem=xdg-videos:ro
+  - --filesystem=xdg-music:ro
+  - --filesystem=xdg-pictures:ro
+  # Portales (selector de archivos, abrir enlaces, notificaciones y secretos).
+  - --talk-name=org.freedesktop.portal.Desktop
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --env=GTK_USE_PORTAL=1
+  - --env=ELECTRON_OZONE_PLATFORM_HINT=auto
+  - --env=MIVIBRA_FLATPAK=1
+  - --env=MIVIBRA_FFMPEG=/app/bin/ffmpeg
+  - --env=MIVIBRA_7Z=/app/bin/7zz
+
+modules:
+  - name: mivibra-tv
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/mivibra-tv
+      - cp -a app/. /app/mivibra-tv/
+      - chmod 0755 /app/mivibra-tv/chrome-sandbox || true
+      - install -Dm755 mivibra-tv.sh /app/bin/mivibra-tv.sh
+      - install -Dm644 co.mivibra.tv.linux.desktop /app/share/applications/co.mivibra.tv.linux.desktop
+      - install -Dm644 co.mivibra.tv.linux.metainfo.xml /app/share/metainfo/co.mivibra.tv.linux.metainfo.xml
+      - install -Dm644 co.mivibra.tv.linux.png /app/share/icons/hicolor/512x512/apps/co.mivibra.tv.linux.png
+      - ln -sf /app/mivibra-tv/resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg /app/bin/ffmpeg
+    sources:
+      - type: dir
+        path: staging
+      - type: file
+        path: mivibra-tv.sh
+      - type: file
+        path: co.mivibra.tv.linux.desktop
+      - type: file
+        path: co.mivibra.tv.linux.metainfo.xml
+      - type: file
+        path: co.mivibra.tv.linux.png
+
+  - name: 7zip
+    buildsystem: simple
+    build-commands:
+      - tar -xJf 7z2606-linux-x64.tar.xz
+      - install -Dm755 7zz /app/bin/7zz
+      - install -Dm644 License.txt /app/share/licenses/7zip/License.txt
+    sources:
+      - type: file
+        url: https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz
+        sha256: 2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e

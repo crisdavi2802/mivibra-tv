@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0D0C0B">
+<title>MiVibra TV · Mando</title>
+<style>
+:root{--orange:#FF6900;--night:#0D0C0B;--text:#F3EFEA;--muted:#A39C94;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--night);touch-action:none}
+html.local,body.local{background:transparent!important}
+.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(40px);opacity:.5;animation:drift 14s ease-in-out infinite}
+.bg i:nth-child(1){width:360px;height:360px;background:#FF6900;left:-120px;top:-120px}
+.bg i:nth-child(2){width:300px;height:300px;background:#B34A00;right:-100px;bottom:-80px;animation-duration:19s;animation-direction:reverse}
+@keyframes drift{50%{transform:translate(40px,30px) scale(1.15)}}
+body.local .bg{display:none}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--line)}
+header{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;z-index:5}
+header img{width:28px;height:28px}
+header b{font-size:17px}
+header .st{margin-left:auto;font-size:12px;padding:6px 10px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#E0447C}
+.ok .dot{background:#3BD16F}
+body.local header{display:none}
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:4px;border-radius:999px;z-index:5}
+.tabs button{border:0;background:transparent;color:var(--text);font:600 14px system-ui;padding:10px 16px;border-radius:999px}
+.tabs button.on{background:var(--orange);color:var(--night)}
+body.local .tabs{display:none}
+.view{position:fixed;inset:0;display:none}
+.view.on{display:block}
+button.k{border:0;color:var(--text);font:700 18px system-ui;touch-action:none;transition:transform .08s,background .12s}
+button.k.down{transform:scale(.9);background:rgba(255,105,0,.45)!important}
+/* ---- Control remoto ---- */
+#remote{display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:70px 20px 90px}
+#remote.on{display:flex}
+.dpad{position:relative;width:min(78vw,300px);aspect-ratio:1;border-radius:50%}
+.dpad .k{position:absolute;background:transparent;font-size:26px}
+.dpad .u{left:33%;right:33%;top:0;height:33%}
+.dpad .d{left:33%;right:33%;bottom:0;height:33%}
+.dpad .l{top:33%;bottom:33%;left:0;width:33%}
+.dpad .r{top:33%;bottom:33%;right:0;width:33%}
+.dpad .c{left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:var(--orange);color:var(--night);font-size:20px;box-shadow:0 10px 30px rgba(255,105,0,.4)}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.row .k{min-width:84px;height:54px;border-radius:18px;font-size:15px;padding:0 14px}
+.typ{display:flex;gap:8px;width:min(92vw,420px)}
+.typ input{flex:1;height:50px;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--text);padding:0 14px;font:500 16px system-ui;user-select:text;-webkit-user-select:text}
+.typ button{height:50px;border-radius:16px;border:0;background:var(--orange);color:var(--night);font:700 15px system-ui;padding:0 16px}
+/* ---- Mando de juego: 3 columnas sin superposición ----
+   [L2 L1]            [estado]            [R1 R2]
+   [cruceta/joystick] [SELECT START …]    [joystick der. + ABXY] */
+#game{--u:min(calc(100vh - 96px),calc((100vw - 250px) / 3.25),230px);padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+body.local #game{padding:10px 14px}
+.gp{height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:12px;row-gap:8px}
+.shoulders{display:flex;gap:8px}
+.shoulders .k{flex:1;max-width:150px;height:40px;border-radius:12px;font-size:14px}
+.shoulders.right{justify-content:flex-end}
+.gstat{align-self:center;justify-self:center;font-size:12px;padding:6px 12px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+body.local .gstat{visibility:hidden}
+.side{min-height:0;display:flex;align-items:center;justify-content:center;gap:14px}
+.side.right{justify-content:flex-end}
+.side.left{justify-content:flex-start}
+.stick{position:relative;width:var(--u);aspect-ratio:1;border-radius:50%;touch-action:none;flex:none}
+.stick .knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb98a,#FF6900 60%,#B34A00);box-shadow:0 8px 20px rgba(0,0,0,.45);transition:transform .05s}
+.stick.small{width:calc(var(--u) * .58);align-self:flex-end;margin-bottom:4px}
+.cross{position:relative;width:var(--u);aspect-ratio:1;flex:none}
+.cross .k{position:absolute;width:33%;height:33%;border-radius:12px;font-size:18px}
+.cross .u{left:33.5%;top:0}.cross .d{left:33.5%;bottom:0}.cross .l{left:0;top:33.5%}.cross .r{right:0;top:33.5%}
+.abxy{position:relative;width:var(--u);aspect-ratio:1;flex:none}
+.abxy .k{position:absolute;width:33%;height:33%;border-radius:50%;font-size:20px}
+/* Como un mando de Xbox: A abajo, B a la derecha, X a la izquierda, Y arriba */
+.abxy .y{left:33.5%;top:0;background:rgba(217,162,11,.6)}
+.abxy .b{right:0;top:33.5%;background:rgba(224,68,124,.6)}
+.abxy .a{left:33.5%;bottom:0;background:rgba(59,165,92,.6)}
+.abxy .x{left:0;top:33.5%;background:rgba(47,111,235,.6)}
+.mid{min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.mid .k{width:96px;height:34px;border-radius:999px;font-size:12px;letter-spacing:1px}
+.mid .duo{display:flex;gap:6px}
+.mid .duo .k{width:74px}
+.mid .toggle{font-size:11px;letter-spacing:.3px;font-weight:600}
+body.local .mid .toremote{display:none}
+/* En modo juego la barra inferior y el encabezado se esconden para dar todo el espacio al mando */
+body.gaming header,body.gaming .tabs{display:none}
+body.local .glass{background:rgba(255,255,255,.12);backdrop-filter:none;-webkit-backdrop-filter:none}
+body.local button.k{opacity:.8}
+.rot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font:600 18px system-ui;z-index:9;background:rgba(13,12,11,.92)}
+@media (orientation:portrait){#game.on ~ .rot.need{display:flex}}
+.hidden{display:none!important}
+/* Accesos directos (herramientas) */
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(420px,100%)}
+.tools .k,.tools a{height:56px;border-radius:16px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:inherit;text-decoration:none;border:0}
+.tools .k b,.tools a b{font-size:20px;line-height:1}
+.toolsh{font:600 12px system-ui;letter-spacing:.08em;opacity:.6;margin:6px 0 -4px;text-transform:uppercase}
+.getapp{display:block;margin:10px auto 0;width:min(420px,100%);padding:12px;border-radius:14px;text-align:center;background:rgba(255,105,0,.18);border:1px solid rgba(255,105,0,.5);color:#FFD2B0;font:600 14px system-ui;text-decoration:none}
+body.inapp .getapp{display:none}
+body.local .tools,body.local .toolsh,body.local .getapp{display:none}
+/* Control por internet (Samsung / LG): solo control remoto */
+body.cloud:not(.rtc) .tabs,body.cloud [data-link="/roms/"],body.cloud [data-link="/drive"],body.cloud:not(.rtc) [data-go="games"],body.cloud .getapp{display:none}
+body.cloud #remote{justify-content:flex-start;overflow-y:auto;touch-action:pan-y;gap:12px;padding:calc(66px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+body.cloud .dpad{width:min(56vw,215px);flex:none}
+body.cloud .row .k{height:46px}
+body.cloud .tools .k,body.cloud .tools a{height:50px}
+body.cloud .tools,body.cloud .typ,body.cloud .row,body.cloud .toolsh{flex:none}
+.send{display:none;width:min(420px,100%);border-radius:18px;padding:12px;gap:8px;flex-direction:column}
+body.cloud.rtc .send{display:flex}
+.send .sb{display:flex;gap:8px}.send label{flex:1;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 14px system-ui;background:rgba(255,105,0,.2);border:1px solid rgba(255,105,0,.55);color:#FFD2B0}
+.send input{display:none}.send small{color:var(--muted);font-size:12px;text-align:center}.send .pg{height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;display:none}.send .pg i{display:block;height:100%;width:0;background:var(--orange)}
+</style>
+<script src="config.js" onerror="0"></script>
+</head>
+<body>
+<div class="bg"><i></i><i></i></div>
+<header>
+  <img src="isotipo.svg" alt="">
+  <b>MiVibra TV</b>
+  <span class="st glass" id="st"><span class="dot"></span><span id="stt">Conectando…</span></span>
+</header>
+
+<section class="view" id="remote">
+  <div class="dpad glass">
+    <button class="k u" data-nav="UP" aria-label="Arriba">▲</button>
+    <button class="k l" data-nav="LEFT" aria-label="Izquierda">◀</button>
+    <button class="k c" data-nav="OK">OK</button>
+    <button class="k r" data-nav="RIGHT" aria-label="Derecha">▶</button>
+    <button class="k d" data-nav="DOWN" aria-label="Abajo">▼</button>
+  </div>
+  <div class="row">
+    <button class="k glass" data-nav="BACK">Atrás</button>
+    <button class="k glass" data-nav="HOME">Inicio</button>
+    <button class="k glass" data-nav="MENU">Menú</button>
+  </div>
+  <div class="row">
+    <button class="k glass" data-nav="CHUP">Canal +</button>
+    <button class="k glass" data-nav="PLAYPAUSE">⏯</button>
+    <button class="k glass" data-nav="CHDOWN">Canal −</button>
+  </div>
+  <div class="toolsh">Accesos directos</div>
+  <div class="tools">
+    <button class="k glass" data-go="games"><b>🎮</b>Juegos</button>
+    <button class="k glass" data-go="search"><b>🔍</b>Buscar</button>
+    <button class="k glass" data-go="live"><b>📺</b>En vivo</button>
+    <button class="k glass" data-go="movies"><b>🎬</b>Películas</button>
+    <button class="k glass" data-go="series"><b>🍿</b>Series</button>
+    <a class="glass" data-link="/listas/"><b>📋</b>Enviar lista</a>
+    <a class="glass" data-link="/roms/"><b>💾</b>Enviar juegos</a>
+    <a class="glass" data-link="/drive"><b>☁️</b>Drive</a>
+  </div>
+  <div class="send glass" id="send">
+    <div class="sb"><label>🎮 Enviar juegos<input type="file" id="fRom" multiple></label><label>💾 Enviar BIOS<input type="file" id="fBios" multiple></label></div>
+    <div class="pg" id="pg"><i id="pgi"></i></div>
+    <small id="sendSt">Se envían directo al TV por tu Wi-Fi. Usa juegos tuyos (copias de seguridad) o libres.</small>
+  </div>
+  <form class="typ" id="typ">
+    <input id="txt" placeholder="Escribir en la TV (buscador)" autocomplete="off">
+    <button type="submit">Enviar</button>
+  </form>
+  <a class="getapp" id="getapp" href="https://github.com/simank19/mivibra-tv/releases/latest">📲 Descarga la app MiVibra TV para el celular: el control abre más rápido y se conecta solo</a>
+</section>
+
+<section class="view" id="game">
+  <div class="gp">
+    <div class="shoulders"><button class="k glass" data-g="L2">L2</button><button class="k glass" data-g="L1">L1</button></div>
+    <span class="gstat glass" id="gst"><span class="dot"></span><span id="gstt">Conectando…</span></span>
+    <div class="shoulders right"><button class="k glass" data-g="R1">R1</button><button class="k glass" data-g="R2">R2</button></div>
+
+    <div class="side left">
+      <div class="cross" id="cross">
+        <button class="k glass u" data-g="UP">▲</button>
+        <button class="k glass l" data-g="LEFT">◀</button>
+        <button class="k glass r" data-g="RIGHT">▶</button>
+        <button class="k glass d" data-g="DOWN">▼</button>
+      </div>
+      <div class="stick glass hidden" id="stickL" data-s="l"><div class="knob"></div></div>
+    </div>
+    <div class="mid">
+      <div class="duo"><button class="k glass" data-g="SELECT">SELECT</button><button class="k glass" data-g="START">START</button></div>
+      <button class="k glass" id="menuBtn">MENÚ</button>
+      <button class="k glass toggle" id="swap">Joystick</button>
+      <button class="k glass toggle toremote" id="toRemote">Control TV</button>
+    </div>
+    <div class="side right">
+      <div class="stick glass small" id="stickR" data-s="r"><div class="knob"></div></div>
+      <div class="abxy">
+        <button class="k y" data-g="Y">Y</button>
+        <button class="k x" data-g="X">X</button>
+        <button class="k a" data-g="A">A</button>
+        <button class="k b" data-g="B">B</button>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="rot" id="rot">Gira el celular en horizontal para jugar</div>
+
+<nav class="tabs glass">
+  <button id="tRemote" class="on">Control</button>
+  <button id="tGame">Mando de juego</button>
+</nav>
+
+<script>
+/* Clave de vinculación con la TV: viene en el código QR (?k=…); si falta o cambió, se pide la que muestra la TV. */
+var MVK = (function () { var q = new URLSearchParams(location.search).get('k'); try { if (q) localStorage.setItem('mvk:' + location.host, q); return q || localStorage.getItem('mvk:' + location.host) || ''; } catch (e) { return q || ''; } })();
+function mvAskKey(msg) {
+  var k = prompt((msg ? msg + '\n\n' : '') + 'Escribe la clave de 6 números que aparece en la TV (junto al código QR):');
+  if (!k) return; k = k.replace(/\D/g, '');
+  try { localStorage.setItem('mvk:' + location.host, k); } catch (e) {}
+  var u = new URL(location.href); u.searchParams.set('k', k); location.replace(u.toString());
+}
+var MVCLOUD = (function () { var c = new URLSearchParams(location.search).get('c') || ''; return /^[A-HJKMNP-Z2-9]{8}$/.test(c) ? c : ''; })();
+function mvCheckKey(ok) {
+  if (MVCLOUD) { if (ok) ok(); return; }
+  fetch('/auth?k=' + encodeURIComponent(MVK), { cache: 'no-store' }).then(function (r) {
+    if (r.status === 401) mvAskKey(MVK ? 'La clave no coincide con la de la TV.' : 'Para conectar este celular con la TV hace falta su clave.'); else if (ok) ok();
+  }).catch(function () { if (ok) ok(); });
+}
+</script>
+<script>
+(function () {
+  var local = /[?&]local=1/.test(location.search);
+  var bridge = window.PadBridge;
+  var ws = null, connected = false, mode = 'remote', forced = null, opened = false;
+  if (local) { document.documentElement.classList.add('local'); document.body.classList.add('local'); }
+
+  function vib(ms) { try { navigator.vibrate && navigator.vibrate(ms || 12); } catch (e) {} }
+  function send(o) {
+    if (local) {
+      if (!bridge) return;
+      if (o.t === 'k') bridge.key(o.c, !!o.d);
+      else if (o.t === 'a') bridge.axis(o.s, o.x, o.y);
+      return;
+    }
+    if (MVCLOUD) {
+      if (rtc.open) { try { if (o.t === 'a' && rtc.ax && rtc.ax.readyState === 'open') rtc.ax.send(JSON.stringify(o)); else if (o.t !== 'ping') rtc.dc.send(JSON.stringify(o)); return; } catch (e) {} }
+      cloudSend(o); return;
+    }
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
+  }
+
+  // ---- Control por internet (TV Samsung / LG): cada tecla va a Firebase y la TV la lee ----
+  var cloudCol = null, cloudSeq = 0;
+  function cloudSend(o) {
+    if (!cloudCol || o.t === 'ping' || o.t === 'name' || o.t === 'a') return;
+    if (o.t === 'k' && !o.d) return;
+    var d = { t: o.t, k: MVK, at: Date.now(), n: ++cloudSeq };
+    if (o.c) d.c = String(o.c).slice(0, 20);
+    if (o.v != null) d.v = String(o.v).slice(0, 200);
+    cloudCol.add(d).then(function () { if (!connected) { connected = true; setStatus(true, 'Conectado'); } }, function () { connected = false; setStatus(false, 'Sin conexión'); });
+  }
+  // ---- Conexión directa con el TV (WebRTC por el Wi-Fi): mando de juego sin demora y envío de juegos ----
+  var rtc = { open: false, pc: null, dc: null, ax: null, tries: 0 }, sendQ = [], sending = false, ackWait = null;
+  function rtcConnect() {
+    if (!window.RTCPeerConnection || !cloudCol) return;
+    var sid = ''; for (var i = 0; i < 16; i++) sid += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)];
+    var col = firebase.firestore().collection('rtc').doc(MVCLOUD).collection('s');
+    var pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    var dc = pc.createDataChannel('mv', { ordered: true }), ax = pc.createDataChannel('ax', { ordered: false, maxRetransmits: 0 });
+    dc.binaryType = 'arraybuffer'; rtc.pc = pc; rtc.dc = dc; rtc.ax = ax;
+    var unsub = null, done = false;
+    var giveUp = setTimeout(function () { if (!rtc.open) { try { pc.close(); } catch (e) {} if (unsub) unsub(); retry(); } }, 20000);
+    function retry() { if (done) return; done = true; rtc.open = false; document.body.classList.remove('rtc'); rtc.tries++; setTimeout(rtcConnect, Math.min(30000, 3000 * rtc.tries)); }
+    dc.onopen = function () {
+      clearTimeout(giveUp); rtc.open = true; rtc.tries = 0; document.body.classList.add('rtc'); connected = true; setStatus(true, 'Conectado');
+      var n = localStorage.getItem('mvPadName'); if (n) dc.send(JSON.stringify({ t: 'name', v: n }));
+      pump();
+    };
+    dc.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'hello') setStatus(true, 'Jugador ' + (m.slot + 1));
+      if (m.mode) { mode = m.mode; if (!forced) show(mode); }
+      if ((m.t === 'fileOk' || m.t === 'fileErr') && ackWait) { var f = ackWait; ackWait = null; f(m); }
+    };
+    dc.onclose = function () { if (ackWait) { var f = ackWait; ackWait = null; f({ t: 'fileErr', e: 'Se perdió la conexión' }); } retry(); };
+    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
+      return new Promise(function (res) {
+        if (pc.iceGatheringState === 'complete') return res();
+        var t = setTimeout(res, 2500);
+        pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+      });
+    }).then(function () {
+      unsub = col.doc(sid + 'a').onSnapshot(function (snap) {
+        if (!snap.exists) return;
+        var d = snap.data(); unsub(); snap.ref.delete().catch(function () {});
+        pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(retry);
+      }, function () {});
+      return col.doc(sid + 'o').set({ t: 'offer', sid: sid, sdp: pc.localDescription.sdp, k: MVK, at: Date.now() });
+    }).catch(function () { clearTimeout(giveUp); retry(); });
+  }
+
+  // Envío de archivos: en pedazos de 16 KB, esperando a que el canal se desocupe
+  function enqueue(files, bios) { for (var i = 0; i < files.length; i++) sendQ.push({ f: files[i], bios: bios }); pump(); }
+  function sendSt(t, pct) {
+    document.getElementById('sendSt').textContent = t;
+    var pg = document.getElementById('pg'); pg.style.display = pct == null ? 'none' : 'block';
+    if (pct != null) document.getElementById('pgi').style.width = pct + '%';
+  }
+  function pump() {
+    if (sending || !sendQ.length || !rtc.open) return;
+    sending = true;
+    var job = sendQ.shift(), f = job.f, dc = rtc.dc, off = 0, CH = 16384, okN = 0;
+    dc.bufferedAmountLowThreshold = 262144;
+    dc.send(JSON.stringify({ t: 'file', name: f.name, size: f.size, bios: job.bios }));
+    function next() {
+      if (!rtc.open) { sending = false; sendSt('Se perdió la conexión con el TV: vuelve a enviarlo'); return; }
+      if (off >= f.size) {
+        dc.send(JSON.stringify({ t: 'fileEnd' }));
+        sendSt('Guardando “' + f.name + '” en el TV…', 100);
+        ackWait = function (m) {
+          sending = false;
+          sendSt(m.t === 'fileOk' ? '✅ Llegó al TV: ' + f.name + (sendQ.length ? ' · faltan ' + sendQ.length : '') : '❌ ' + f.name + ': ' + (m.e || 'error'), null);
+          if (navigator.vibrate) navigator.vibrate(30);
+          pump();
+        };
+        return;
+      }
+      if (dc.bufferedAmount > 1048576) { dc.onbufferedamountlow = function () { dc.onbufferedamountlow = null; next(); }; return; }
+      f.slice(off, off + CH).arrayBuffer().then(function (b) {
+        try { dc.send(b); } catch (e) { sending = false; sendSt('Error al enviar: ' + e.message); return; }
+        off += b.byteLength;
+        sendSt('Enviando “' + f.name + '”… ' + Math.floor(off * 100 / f.size) + '%', off * 100 / f.size);
+        next();
+      });
+    }
+    next();
+  }
+  document.getElementById('fRom').addEventListener('change', function (e) { enqueue(e.target.files, false); e.target.value = ''; });
+  document.getElementById('fBios').addEventListener('change', function (e) { enqueue(e.target.files, true); e.target.value = ''; });
+
+  function cloudConnect() {
+    var C = window.MV_CONFIG || {}, cfg = C.firebase;
+    try { if (typeof cfg === 'string') cfg = (new Function('return (' + cfg.slice(cfg.indexOf('{'), cfg.lastIndexOf('}') + 1) + ');'))(); } catch (e) { cfg = null; }
+    if (!cfg || !cfg.projectId) { setStatus(false, 'Falta configurar'); return; }
+    if (!MVK) { var k = prompt('Escribe la clave de 6 números que aparece en la TV:'); MVK = (k || '').replace(/\D/g, ''); }
+    function load(src) { return new Promise(function (res, rej) { var x = document.createElement('script'); x.src = src; x.onload = res; x.onerror = rej; document.head.appendChild(x); }); }
+    var base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    setStatus(false, 'Conectando…');
+    load(base + 'firebase-app-compat.js').then(function () { return load(base + 'firebase-firestore-compat.js'); }).then(function () {
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      cloudCol = firebase.firestore().collection('rc').doc(MVCLOUD).collection('e');
+      cloudSend({ t: 'hello' });
+      rtcConnect();
+    }).catch(function () { setStatus(false, 'Sin internet'); setTimeout(cloudConnect, 4000); });
+  }
+
+  // ---- Conexión con la TV ----
+  function setStatus(ok, txt) {
+    var st = document.getElementById('st');
+    st.classList.toggle('ok', ok);
+    document.getElementById('stt').textContent = txt;
+    document.getElementById('gst').classList.toggle('ok', ok);
+    document.getElementById('gstt').textContent = txt;
+  }
+  function connect() {
+    try { ws = new WebSocket('ws://' + location.host + '/?k=' + encodeURIComponent(MVK)); } catch (e) { setTimeout(connect, 2000); return; }
+    ws.onopen = function () {
+      opened = true; connected = true; setStatus(true, 'Conectado');
+      var n = localStorage.getItem('mvPadName');
+      if (n) send({ t: 'name', v: n });
+    };
+    ws.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'hello') setStatus(true, 'Jugador ' + (m.slot + 1));
+      if (m.mode) { mode = m.mode; if (!forced) show(mode); }
+    };
+    ws.onclose = function () {
+      connected = false; setStatus(false, 'Reconectando…');
+      // Si la TV rechaza la clave se pide de nuevo; si no, se reintenta
+      if (!opened) { mvCheckKey(function () { setTimeout(connect, 1500); }); return; }
+      setTimeout(connect, 1500);
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  setInterval(function () { send({ t: 'ping' }); }, 8000);
+
+  function show(which) {
+    document.getElementById('remote').classList.toggle('on', which === 'remote');
+    document.getElementById('game').classList.toggle('on', which === 'game');
+    document.getElementById('tRemote').classList.toggle('on', which === 'remote');
+    document.getElementById('tGame').classList.toggle('on', which === 'game');
+    document.getElementById('rot').classList.toggle('need', which === 'game' && !local);
+    document.body.classList.toggle('gaming', which === 'game');
+  }
+  document.getElementById('tRemote').onclick = function () { forced = 'remote'; show('remote'); };
+  document.getElementById('toRemote').onclick = function () { forced = 'remote'; show('remote'); };
+  document.getElementById('tGame').onclick = function () { forced = 'game'; show('game'); };
+
+  // ---- Botones (multitáctil) ----
+  function bindPress(el, onDown, onUp) {
+    var active = false;
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); el.setPointerCapture && el.setPointerCapture(e.pointerId);
+      if (active) return; active = true; el.classList.add('down'); vib(); onDown();
+    });
+    function up(e) { if (!active) return; active = false; el.classList.remove('down'); onUp && onUp(); }
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  // Control remoto con repetición al mantener presionado
+  // Accesos directos: abren esa sección en la TV; los enlaces llevan a enviar listas, juegos o conectar Drive
+  if (/[?&]app=1/.test(location.search)) document.body.classList.add('inapp');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (el) {
+    el.addEventListener('click', function () { send({ t: 'go', v: el.getAttribute('data-go') }); if (navigator.vibrate) navigator.vibrate(15); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-link]'), function (el) {
+    el.href = el.getAttribute('data-link') + '?k=' + encodeURIComponent(MVK);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (el) {
+    var t1 = null, t2 = null, key = el.getAttribute('data-nav');
+    var repeat = /UP|DOWN|LEFT|RIGHT/.test(key);
+    bindPress(el, function () {
+      send({ t: 'k', c: key, d: 1 });
+      if (repeat) t1 = setTimeout(function () { t2 = setInterval(function () { send({ t: 'k', c: key, d: 1 }); }, MVCLOUD ? 260 : 130); }, 420);
+    }, function () { clearTimeout(t1); clearInterval(t2); if (MVCLOUD && rtc.open) send({ t: 'k', c: key, d: 0 }); });
+  });
+
+  // Botones de juego
+  Array.prototype.forEach.call(document.querySelectorAll('[data-g]'), function (el) {
+    var key = el.getAttribute('data-g');
+    bindPress(el, function () { send({ t: 'k', c: key, d: 1 }); }, function () { send({ t: 'k', c: key, d: 0 }); });
+  });
+
+  document.getElementById('menuBtn').onclick = function () {
+    if (local && bridge) bridge.menu(); else send({ t: 'k', c: 'BACK', d: 1 });
+  };
+
+  // ---- Joysticks analógicos ----
+  function bindStick(el) {
+    var knob = el.querySelector('.knob'), stick = el.getAttribute('data-s'), id = null, last = 0, lx = 0, ly = 0;
+    function emit(x, y, force) {
+      var now = Date.now();
+      if (!force && now - last < 25) return;
+      if (Math.abs(x - lx) < 0.02 && Math.abs(y - ly) < 0.02 && !force) return;
+      last = now; lx = x; ly = y;
+      send({ t: 'a', s: stick, x: +x.toFixed(3), y: +y.toFixed(3) });
+    }
+    function move(e) {
+      var r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = r.width / 2;
+      var dx = (e.clientX - cx) / rad, dy = (e.clientY - cy) / rad, len = Math.sqrt(dx * dx + dy * dy);
+      if (len > 1) { dx /= len; dy /= len; }
+      if (len < 0.12) { dx = 0; dy = 0; }
+      knob.style.transform = 'translate(' + (dx * rad * 0.62) + 'px,' + (dy * rad * 0.62) + 'px)';
+      emit(dx, dy);
+    }
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); id = e.pointerId; el.setPointerCapture && el.setPointerCapture(id); vib(8); move(e); });
+    el.addEventListener('pointermove', function (e) { if (e.pointerId === id) move(e); });
+    function end(e) { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; emit(0, 0, true); }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindStick(document.getElementById('stickL'));
+  bindStick(document.getElementById('stickR'));
+
+  // Cruceta o joystick en el lado izquierdo
+  var useStick = localStorage.getItem('mvPadStick') === '1';
+  function applySwap() {
+    document.getElementById('cross').classList.toggle('hidden', useStick);
+    document.getElementById('stickL').classList.toggle('hidden', !useStick);
+    document.getElementById('swap').textContent = useStick ? 'Cruceta' : 'Joystick';
+  }
+  document.getElementById('swap').onclick = function () { useStick = !useStick; localStorage.setItem('mvPadStick', useStick ? '1' : '0'); applySwap(); };
+  applySwap();
+
+  // Texto para el buscador de la TV
+  document.getElementById('typ').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = document.getElementById('txt').value;
+    send({ t: 'text', v: v });
+    vib(20);
+  });
+
+  if (local) { show('game'); }
+  else if (MVCLOUD) {
+    document.body.classList.add('cloud'); show('remote');
+    var lk = document.querySelector('[data-link="/listas/"]'); if (lk) { lk.removeAttribute('data-link'); lk.href = '../panel/'; }
+    cloudConnect();
+  }
+  else { show('remote'); connect(); }
+})();
+</script>
+</body>
+</html>

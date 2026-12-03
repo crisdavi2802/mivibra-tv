@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=MiVibra TV
+Comment=TV en vivo, películas, series, música, lectura y juegos
+Exec=mivibra-tv.sh %U
+Terminal=false
+Type=Application
+Icon=co.mivibra.tv.linux
+Categories=AudioVideo;Video;Player;
+Keywords=TV;video;peliculas;series;juegos;musica;
+StartupWMClass=co.mivibra.tv.linux
