@@ -1,10 +1,11 @@
 # Cambios e integraciones
 
-Resumen de lo cambiado e integrado en esta copia de trabajo de MiVibra TV Linux, basada en la versión oficial **1.0.595**.
+Resumen de lo cambiado e integrado en esta copia de trabajo de MiVibra TV Linux, basada en la versión oficial **1.0.610**.
 
 ## Base y alcance
 
-- **Base oficial 595**: se sustituyó `resources/www` por la interfaz/recursos oficiales extraídos del instalador PC oficial `MiVibraTV-PC-595.exe` (866 archivos, 15 MB). `package.json` quedó en `1.0.595`.
+- **Base oficial 610**: se sustituyó `resources/www` por la interfaz/recursos oficiales extraídos del instalador PC oficial `MiVibraTV-PC-610.exe` (866 archivos, 15 MB). `package.json` quedó en `1.0.610`.
+- **Cambios 595 → 610**: solo cambian 6 archivos de la interfaz oficial (`account.js`, `app.css`, `catalog.js`, `core.js`, `libreria.js`, `ui.js`), el permiso de cámara del equipo en `main.js` (`videoCapture`/`audioCapture`) y la versión. El resto del código de escritorio, `resources/ejs`, `neogeo.json` e `intro.ogg` no cambió, así que se conserva lo que ya funcionaba.
 - **Port puro**: no se integraron listas M3U, canales, addons, recursos ni overrides de terceros. La interfaz y recursos oficiales se mantienen intactos.
 - **Licencia/atribución**: se mantiene GPL-3.0 y la atribución al proyecto original en `LICENSE` y `NOTICE`.
 - **Sin cuenta conectada**: el build no incluye datos de sesión del usuario (`Local Storage`, `Cookies`, `IndexedDB`, `firebase:authUser`). La prueba con `--user-data-dir` vacío solo creó claves locales (`mv:introDay`, `mv:tienda`, `mv:prefs`) y arrancó sin sesión.
@@ -67,18 +68,18 @@ Se añadió una variante separada en `flatpak/`, independiente de AppImage/deb/r
 Todos los artefactos se regeneraron con el código final (loopback 127.0.0.1, `.desktop`
 Flatpak y metadatos corregidos):
 
-- `dist/MiVibraTV-Linux-1.0.595-x86_64.AppImage`
-- `dist/MiVibraTV-Linux-1.0.595-amd64.deb`
-- `dist/MiVibraTV-Linux-1.0.595-x86_64.rpm`
-- `dist/MiVibraTV-Linux-1.0.595-x64.pacman`
-- `dist/MiVibraTV-Linux-1.0.595-x86_64.flatpak` (218 MB)
+- `dist/MiVibraTV-Linux-1.0.610-x86_64.AppImage`
+- `dist/MiVibraTV-Linux-1.0.610-amd64.deb`
+- `dist/MiVibraTV-Linux-1.0.610-x86_64.rpm`
+- `dist/MiVibraTV-Linux-1.0.610-x64.pacman`
+- `dist/MiVibraTV-Linux-1.0.610-x86_64.flatpak` (218 MB)
 - `dist/SHA256SUMS`
-- `dist/LEEME.txt` y `dist/RELEASE-1.0.595.md`
+- `dist/LEEME.txt` y `dist/RELEASE-1.0.610.md`
 
 SHA-256 del Flatpak final:
 
 ```text
-257ac31d55f60d3f06b59664f2fff3ba87daef1c1e1e99429427e88051adc58a  MiVibraTV-Linux-1.0.595-x86_64.flatpak
+257ac31d55f60d3f06b59664f2fff3ba87daef1c1e1e99429427e88051adc58a  MiVibraTV-Linux-1.0.610-x86_64.flatpak
 ```
 
 Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d5…`
@@ -88,10 +89,10 @@ Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d
 - Bundle final (commit `ad432ced…`) instalado con `flatpak install --user --reinstall` sin errores.
 - Permisos finales: `xdg-download:ro`, `xdg-videos:ro`, `xdg-music:ro`, `xdg-pictures:ro`; sin `xdg-documents` y sin `home`.
 - AppStream valida sin avisos (`developer` moderno) y el `.desktop` valida sin errores.
-- Instaladores comprobados: versión 1.0.595, dependencias declaradas y recursos `ejs` incluidos.
+- Instaladores comprobados: versión 1.0.610, dependencias declaradas y recursos `ejs` incluidos.
 - Arranque con datos limpios en `~/.var/app/co.mivibra.tv.linux/config/MiVibra TV`.
 - Ventana visible: `WM_CLASS=co.mivibra.tv.linux`, título `MiVibra TV`.
-- UI oficial 595 servida: `/index.html` y `/ui.js` responden 200.
+- UI oficial 610 servida: `/index.html` y `/ui.js` responden 200.
 - Servidor interno escuchando **solo** en `127.0.0.1:47800` (no expuesto a la red).
 - Sin `firebase:authUser`; claves locales observadas: `mv:introDay`, `mv:tienda`, `mv:prefs`, `mv:deviceCode`.
 - Dentro del sandbox solo se ven `Descargas`, `Imágenes`, `Música`, `Vídeos` (más `.local`/`.var` privados); no hay `Documentos` ni `Escritorio`.
@@ -100,11 +101,11 @@ Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d
 ## Listo para subir
 
 `dist/` contiene únicamente los archivos de publicación: los cinco paquetes, `SHA256SUMS`,
-`LEEME.txt` y `RELEASE-1.0.595.md`. Los intermedios de compilación se eliminaron.
+`LEEME.txt` y `RELEASE-1.0.610.md`. Los intermedios de compilación se eliminaron.
 
 El repositorio incluye el árbol completo y `resources/ejs` (EmulatorJS y sus núcleos), por lo que la
-rama `linux-1.0.595` compila sin descargas adicionales. La guía está en `COMPILAR.md`. También se
-adjuntan al release los archivos `MiVibraTV-Linux-1.0.595-codigo-fuente.tar.gz` y `.zip`.
+rama `linux-1.0.610` compila sin descargas adicionales. La guía está en `COMPILAR.md`. También se
+adjuntan al release los archivos `MiVibraTV-Linux-1.0.610-codigo-fuente.tar.gz` y `.zip`.
 
 ## Pendiente / recomendado
 

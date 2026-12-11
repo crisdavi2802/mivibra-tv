@@ -377,7 +377,9 @@
     var res = [], seriesMap = {};
     var streams = entries.filter(function (e) { return !VIDEO_EXT.test(e.url || '') && !/\/(movie|series)\//i.test(e.url || ''); }).length;
     var liveList = entries.length > 0 && streams / entries.length >= 0.6;
-    entries.forEach(function (e) {
+    // En pedazos (cede el control cada ~24 ms): con listas de cientos de miles, hacerlo de un golpe congelaba
+    // la app varios segundos en TV (al agregar, quitar o encender una lista)
+    return chunked([entries], function (e) {
       var t = classify(e, liveList);
       if (t === 'episode') {
         var m = e.name.match(RX.episode) || [], sn, tn = null;
@@ -397,8 +399,7 @@
       } else {
         res.push(tags({ key: 'live:' + (e.tvg ? e.tvg.toLowerCase() : MV.norm(e.name)), type: 'live', name: e.name, logo: e.logo, group: e.group, tvg: e.tvg, tc: e.country, num: e.num, url: e.url, ua: e.ua, ref: e.ref, list: list.id }));
       }
-    });
-    return res;
+    }).then(function () { return res; });
   }
 
   // ---------- Xtream Codes ----------
@@ -1827,6 +1828,11 @@
     if (starting) return starting;
     var lists = S.lists.filter(function (l) { return MV.listOn(l); });
     if (!lists.length) return Promise.resolve();
+    // Android TV con la versión nativa abierta: el catálogo web no se carga (pesa mucho en memoria) hasta que vuelvas a la app normal
+    var A0 = window.Android;
+    if (A0 && A0.nativeMode && A0.nativeMode()) {
+      return (starting = new Promise(function (res) { (function w() { if (A0.nativeMode()) setTimeout(w, 2000); else res(); })(); }).then(function () { starting = null; return MV.startCatalog(); }));
+    }
     var homeOk = openHome();
     // Con el Inicio guardado ya pintado, el catálogo grande se lee después de elegir el perfil: leerlo bloqueaba la
     // pantalla de perfiles unos segundos en los TV y el toque para entrar tardaba en responder

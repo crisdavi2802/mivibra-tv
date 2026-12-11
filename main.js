@@ -1066,6 +1066,8 @@ app.on('web-contents-created', (e, c) => {
 app.whenReady().then(async () => {
   for (const s of [session.defaultSession, session.fromPartition('persist:player')]) {
     s.setPermissionRequestHandler((wc, perm, cb) => cb(['fullscreen', 'media', 'clipboard-sanitized-write', 'pointerLock'].includes(perm)));
+    // Cámara del equipo para los juegos de Movimiento (también dentro del iframe del juego).
+    s.setPermissionCheckHandler((wc, perm) => ['fullscreen', 'media', 'clipboard-sanitized-write', 'pointerLock', 'videoCapture', 'audioCapture'].includes(perm));
   }
   // Cabeceras de cada señal (identificación y página de origen que piden algunos servidores)
   session.fromPartition('persist:player').webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (d, cb) => {

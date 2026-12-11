@@ -99,6 +99,8 @@
     })();
   }
   MV.go = function (name, arg, opts) {
+    // Abierta desde la versión nativa (solo para Música, Lectura, Juegos…): volver al Inicio regresa a la nativa
+    if (name === 'home' && A && A.webLite && A.webLite() && A.backToNative) { A.backToNative(); return; }
     opts = opts || {};
     if (!opts.replace && view.name !== 'boot' && !(view.name === name && view.arg === arg)) {
       var f = document.activeElement;
@@ -171,6 +173,8 @@
       ['nav', 'podcast', IC.mic, 'Podcast'], ['navAudiobooks', '', IC.headphones, 'Audiolibros'], ['nav', 'radio', IC.radio, 'Radio'], ['nav', 'cursos', IC.play, 'Cursos'],
       ['adultOpen', '', IC.lock, '+18'], ['openStreams', 'twitch', img('twitch.svg'), 'Twitch'], ['openStreams', 'kick', img('kick.svg'), 'Kick'], ['nav', 'youtube', IC.yt, 'YouTube'],
       ['openDiag', '', IC.diag, 'Diagnóstico'], ['nav', 'telegram', IC.send, 'Telegram'], ['nav', 'party', IC.party, 'Fiesta']];
+    // En TV no va Lectura (leer libros es para celular y tablet)
+    if (MV.device.tv) T = T.filter(function (x) { return x[1] !== 'books'; });
     var cur = view.name;
     return '<span class="navsep" aria-hidden="true"></span>' + T.map(function (t) {
       var on = t[0] === 'nav' && cur === t[1];
@@ -855,6 +859,13 @@
     SPOT.i = to != null ? +to : (SPOT.i + 1) % ss.length;
     for (var k = 0; k < ss.length; k++) { ss[k].classList.toggle('on', k === SPOT.i); if (ds[k]) ds[k].classList.toggle('on', k === SPOT.i); }
     [].forEach.call(ss[SPOT.i].querySelectorAll('img[data-ls]'), function (im) { im.src = im.getAttribute('data-ls'); im.removeAttribute('data-ls'); });
+    // Si el foco estaba en un botón del destacado anterior, pasa al mismo botón del que ahora se ve (si no, se "perdía")
+    var ae = document.activeElement, old = ae && ae.closest && ae.closest('.spot-s');
+    if (old && !old.classList.contains('on')) {
+      var cls = ae.classList.contains('sb-play') ? '.sb-play' : ae.classList.contains('sb-ic') ? '.sb-ic' : '.f';
+      var nf = ss[SPOT.i].querySelector(cls) || ss[SPOT.i].querySelector('.f');
+      if (nf) { nf.focus({ preventScroll: true }); if (ae.classList.contains('kf')) { ae.classList.remove('kf'); nf.classList.add('kf'); } }
+    }
   }
   MV.spotGo = spotNext;
   // Deslizar con el dedo a los lados para cambiar de destacado
@@ -1505,15 +1516,34 @@
   }
   var CAT_TOP = 10, viewMode = MV.load('viewMode', {}), rowLimit = {};
   /** Vista por filas: una fila por categoría (como Inicio), con "Ver todo" que abre la categoría completa. */
-  function catRows(vkey, list, kind) {
+  // Las agrupaciones (categorías, estrenos, años, Óscar…) se calculan una vez por catálogo: antes se recorría
+  // todo el catálogo en cada redibujo y entrar a Películas tardaba varios segundos en TV
+  var CRM = {};
+  function crData(vkey, list) {
+    var sig = list.length + '|' + (list[0] && list[0].key) + '|' + (list[list.length - 1] && list[list.length - 1].key) + '|' + (list[list.length >> 1] && list[list.length >> 1].key) + '|' + MV._catVer + '|' + S.pid;
+    var m = CRM[vkey]; if (m && (m.list === list || m.sig === sig)) return m;
     var by = {}, order = [];
     list.forEach(function (i) { var c = catOf(i); if (!by[c]) { by[c] = []; order.push(c); } by[c].push(i); });
     order.sort(function (a, b) { return by[b].length - by[a].length; });
-    if (by['Otras']) { order.splice(order.indexOf('Otras'), 1); order.push('Otras'); }   // "Otras" al final
+    if (by['Otras']) { order.splice(order.indexOf('Otras'), 1); order.push('Otras'); }
+    var yr = {}, thisYear = new Date().getFullYear();
+    list.forEach(function (i) { var y = +itemYear(i); if (y >= 1900 && y <= thisYear + 1) (yr[y] = yr[y] || []).push(i); });
+    var oscBy = { p: [], a: [], i: [], o: [] };
+    list.forEach(function (i) { if (i.type !== 'movie') return; var c = isOscar(i); if (c) oscBy[c].push(i); });
+    Object.keys(oscBy).forEach(function (k) { oscBy[k].sort(function (a, b) { return (+itemYear(b) || 0) - (+itemYear(a) || 0); }); });
+    m = CRM[vkey] = { list: list, sig: sig, by: by, order: order,
+      est: vkey !== 'anime' ? list.filter(isEstreno).sort(byRelease) : [],
+      recent: list.filter(function (i) { return i.added; }).sort(function (a, b) { return (b.added || 0) - (a.added || 0); }).slice(0, 20),
+      yr: yr, years: Object.keys(yr).map(Number).filter(function (y) { return yr[y].length >= 3; }).sort(function (a, b) { return b - a; }),
+      oscBy: oscBy, top: list.filter(function (i) { return +i.rating >= 7; }).sort(function (a, b) { return (+b.rating || 0) - (+a.rating || 0); }).slice(0, 20) };
+    return m;
+  }
+  function catRows(vkey, list, kind) {
+    var G = crData(vkey, list), by = G.by, order = G.order;
     var html = '', K = kind || 'poster';
     // Estrenos siempre primero (se actualiza solo: lo del año actual y el anterior, lo más nuevo arriba)
     if (vkey !== 'anime') {
-      var est = list.filter(isEstreno).sort(byRelease);
+      var est = G.est;
       if (est.length >= 3) html += '<section class="row"><h3>Estrenos <small>' + est.length + '</small></h3><div class="strip">' +
         est.slice(0, 24).map(function (it, i) { return card(it, K, i); }).join('') +
         (est.length > 24 ? '<button class="card poster f seeall" data-act="cat" data-arg="Estrenos" data-v="' + vkey + '"><div class="th"><b>Ver todo ›</b><span>' + est.length + ' títulos</span></div></button>' : '') + '</div></section>';
@@ -1526,11 +1556,9 @@
         (air.length > 6 ? '<button class="card poster f seeall" data-act="animeMode" data-arg="airing"><div class="th"><b>Ver todo ›</b><span>' + air.length + ' en emisión</span></div></button>' : '') + '</div></section>';
     }
     // Lo más nuevo arriba: agregados recientemente y luego una fila por año (2026, 2025, 2024…)
-    var recent = list.filter(function (i) { return i.added; }).sort(function (a, b) { return (b.added || 0) - (a.added || 0); }).slice(0, 20);
+    var recent = G.recent;
     if (recent.length >= 6) html += row('Agregados recientemente', recent, K);
-    var yr = {}, thisYear = new Date().getFullYear();
-    list.forEach(function (i) { var y = +itemYear(i); if (y >= 1900 && y <= thisYear + 1) (yr[y] = yr[y] || []).push(i); });
-    var years = Object.keys(yr).map(Number).filter(function (y) { return yr[y].length >= 3; }).sort(function (a, b) { return b - a; });
+    var yr = G.yr, years = G.years;
     var ylim = rowLimit[vkey + ':y'] || 6;
     var ylabel = vkey === 'movies' ? 'Películas ' : vkey === 'series' ? 'Series ' : vkey === 'anime' ? 'Anime ' : '';
     years.slice(0, ylim).forEach(function (y) {
@@ -1541,13 +1569,12 @@
     });
     if (years.length > ylim) html += '<button class="btn ghost more f" data-act="moreRows" data-arg="' + vkey + ':y">Ver más años (' + (years.length - ylim) + ')</button>';
     // Ganadoras del Óscar (solo películas), una fila por premio
-    var oscBy = { p: [], a: [], i: [], o: [] };
-    list.forEach(function (i) { if (i.type !== 'movie') return; var c = isOscar(i); if (c) oscBy[c].push(i); });
+    var oscBy = G.oscBy;
     [['p', 'Óscar a Mejor película'], ['a', 'Óscar a Mejor película animada'], ['i', 'Óscar a Mejor película internacional'], ['o', 'Otras ganadoras del Óscar']].forEach(function (r) {
-      var arr = oscBy[r[0]].sort(function (a, b) { return (+itemYear(b) || 0) - (+itemYear(a) || 0); });
+      var arr = oscBy[r[0]];
       if (arr.length) html += row(r[1], arr.slice(0, 30), K, arr.length + '');
     });
-    var top = list.filter(function (i) { return +i.rating >= 7; }).sort(function (a, b) { return (+b.rating || 0) - (+a.rating || 0); }).slice(0, 20);
+    var top = G.top;
     if (top.length >= 6) html += row('Mejor calificadas', top, K);
     var lim = rowLimit[vkey] || 14;
     order.slice(0, lim).forEach(function (c) {
@@ -2220,6 +2247,45 @@
     if (t.id && t.id === kb.dataset.v) kb.classList.remove('fold');
     else kb.classList.add('fold');
   });
+  // ---------- Versión nativa (Android TV / celular): se le pasan listas, perfiles y control parental ----------
+  function natPayload() {
+    var ls = (S.lists || []).filter(function (l) { return MV.listOn(l); }).map(function (l) { return { id: l.id, name: l.name, type: l.type || 'm3u', url: l.url || '', host: l.host || '', user: l.user || '', pass: l.pass || '', epg: l.epg || '', ua: l.ua || '' }; });
+    return { lists: ls, tmdb: P.tmdbKey || '', pid: S.pid || '', kidsGroups: P.kidsGroups || [], adultPin: (P.adult && P.adult.pin) || '',
+      accent: (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim(), base: (getComputedStyle(document.documentElement).getPropertyValue('--base') || '').trim(),
+      profiles: (S.profiles || []).map(function (p) { return { id: p.id, name: p.name, kids: !!p.kids, pin: p.pin || '', avatar: MV.avatarOf ? MV.avatarOf(p.avatar) : (p.avatar || '') }; }) };
+  }
+  // Listas que solo la app sabe leer (portales MAC, Stremio, plugins…): se pasan ya armadas
+  function natImport(ls) {
+    if (!A || !A.natImport) return;
+    var NATIVE_T = { m3u: 1, url: 1, file: 1, xtream: 1, '': 1 };
+    ls.filter(function (l) { return !NATIVE_T[l.type]; }).forEach(function (l) {
+      var its = (S.items || []).filter(function (i) { return i.list === l.id && i.type !== 'book'; }).map(function (i, n) {
+        return { key: i.key, type: i.type, name: i.name, group: i.group, poster: i.poster || '', logo: i.logo || '', url: i.url || '', tvg: i.tvg || '', stk: i.stk || undefined, ord: n,
+          episodes: i.type === 'series' ? (i.episodes || []).map(function (e) { return { season: e.season, ep: e.ep, title: e.title, url: e.url || '', stk: e.stk || undefined }; }) : undefined };
+      });
+      if (!its.length) return;   // la app todavía no la ha cargado: se pasa la próxima vez
+      for (var k = 0; k < its.length; k += 1500) A.natImport(l.id, JSON.stringify(its.slice(k, k + 1500)), k === 0, k + 1500 >= its.length);
+    });
+  }
+  // La versión nativa pide abrir una sección (Música, Lectura, Juegos…) con el mismo perfil
+  MV.natGo = function (act, arg, pid) {
+    (function w(n) {
+      if (!(MV.ACT && S && S.profiles)) { if (n < 60) setTimeout(function () { w(n + 1); }, 300); return; }
+      try {
+        if (pid && S.pid !== pid && MV.ACT.pickProfile) MV.ACT.pickProfile(pid);
+        setTimeout(function () { var f = MV.ACT[act]; if (f) f(arg || ''); }, 350);
+      } catch (e) {}
+    })(0);
+  };
+  MV.natOpen = function () { var p = natPayload(); natImport(p.lists); A.openNative(JSON.stringify(p)); };
+  // Se mantiene al día sola (listas, perfiles, PIN) para que la versión nativa abra directo
+  var natLast = '';
+  function natSync() {
+    if (!A || !A.natSync || !S.lists || (A.hasNative && !A.hasNative())) return;   // la app de celular no trae la versión nativa
+    var j = JSON.stringify(natPayload()); if (j === natLast) return; natLast = j; A.natSync(j);
+  }
+  if (MV.on) { MV.on('acct', function () { setTimeout(natSync, 1500); }); MV.on('profile', natSync); MV.on('catalog', MV.debounce(function () { natSync(); var day = MV.load('natImpAt', 0); if (Date.now() - day > 12 * 3600e3 && S.items && S.items.length) { MV.save('natImpAt', Date.now()); natImport(natPayload().lists); } }, 8000)); }
+  setTimeout(natSync, 6000);
   MV.tvKbd = function (t, f) { return tvKbd(t, f); };
   function tvKbd(target, first) {
     var rows = ['1234567890', 'qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
@@ -4188,7 +4254,7 @@
     profMenu: function () {
       var p = MV.profile() || {}, u = MV.acct && MV.acct.user ? MV.acct.user() : null;
       MV.modal('<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img class="avatar" src="' + esc(MV.avatarOf(p.avatar)) + '" alt="" style="width:54px;height:54px;border-radius:50%"><div><h2 style="margin:0">' + esc(p.name || 'Perfil') + '</h2>' + (u && u.email ? '<span class="muted" style="font-size:13px">' + esc(u.email) + '</span>' : '') + '</div></div>' +
-        (MV.isKids() ? '' : '<div class="pgrid">' + [['favs', IC.star, 'Favoritos'], ['saved', IC.bookmark, 'Mi lista'], ['history', IC.history, 'Historial']].concat(A && A.dlList ? [['downloads', IC.download, 'Descargas']] : []).concat([['achievements', IC.trophy, 'Logros']]).concat(A && A.remoteFind && !(MV.device && MV.device.tv) ? [['phoneRemote', IC.phone, 'Control de la TV']] : []).concat(MV.adultOk() ? [['adult', IC.adult, 'Adultos']] : []).map(function (x, i) {
+        (MV.isKids() ? '' : '<div class="pgrid">' + [['favs', IC.star, 'Favoritos'], ['saved', IC.bookmark, 'Mi lista'], ['history', IC.history, 'Historial']].concat(A && A.dlList ? [['downloads', IC.download, 'Descargas']] : []).concat([['achievements', IC.trophy, 'Logros']]).concat(A && A.remoteFind && !(MV.device && MV.device.tv) ? [['phoneRemote', IC.phone, 'Control de la TV']] : []).concat(MV.adultOk() ? [['adult', IC.adult, 'Adultos']] : []).concat((MV.load('freezes', []) || []).length ? [['freezeLog', IC.diag, 'Trabas']] : []).concat(A && A.openNative && (!A.hasNative || A.hasNative()) ? [['nativeBeta', IC.bolt || IC.star, 'Versión nativa (beta)']] : []).map(function (x, i) {
           return '<button class="ptile f" data-act="profGo" data-arg="' + x[0] + '"' + (i ? '' : ' data-autofocus') + '>' + x[1] + '<span>' + x[2] + '</span></button>';
         }).join('') + '</div>') +
         '<div class="menulist">' +
@@ -4197,7 +4263,9 @@
         (u ? '<button class="line f" data-act="loginOut">' + IC.lock + '<div class="t"><b>Cerrar sesión</b><span>Salir de ' + esc(u.email || 'tu cuenta') + ' en este equipo</span></div></button>' : '') +
         '</div><div class="btns"><button class="btn ghost f" data-act="closeModal">Cerrar</button></div>');
     },
-    profGo: function (v) { MV.closeModal(true); stack = []; if (v === 'musicMv') { MUSIC.tab = 'mivibra'; MUSIC.lq = ''; v = 'music'; } MV.go(v, null, { replace: true }); },
+    profGo: function (v) { if (v === 'freezeLog') return ACT.freezeLog();
+      if (v === 'nativeBeta') { MV.closeModal(true); MV.natOpen(); return; }
+      MV.closeModal(true); stack = []; if (v === 'musicMv') { MUSIC.tab = 'mivibra'; MUSIC.lq = ''; v = 'music'; } MV.go(v, null, { replace: true }); },
     hintGo: function () { MV.closeModal(); },
     smartNow: function () { smart = 'now'; query = ''; var i = document.getElementById('searchIn'); if (i) i.value = ''; if (SMART.now && Date.now() - SMART.now.ts > 3 * 3600e3) delete SMART.now; showResults(); var c = document.querySelector('#stypes .chip.on'); if (c) c.focus(); },
     smartSoon: function () { smart = 'soon'; query = ''; var i = document.getElementById('searchIn'); if (i) i.value = ''; if (SMART.soon && Date.now() - SMART.soon.ts > 3 * 3600e3) delete SMART.soon; showResults(); var c = document.querySelector('#stypes .chip.on'); if (c) c.focus(); },
@@ -4531,6 +4599,13 @@
     auPrev: function () { AU.prev(); },
     auStop: function () { AU.stop(); if (view.name === 'radio' || view.name === 'music') MV.rerender(); },
     openApp: function (k) { openApp(k); },
+    freezeLog: function () {
+      var l = MV.load('freezes', []) || [];
+      var txt = l.map(function (f) { return new Date(f.at).toLocaleString('es') + ' · ' + (f.ms / 1000).toFixed(1) + ' s · pantalla: ' + (f.v || '?') + (f.a ? ' · después de: ' + f.a : '') + (f.play ? ' · con video' : ''); }).join('\n');
+      MV.modal('<h2>Trabas registradas</h2><p class="muted">Cada vez que la app dejó de responder más de 1,5 s. Copia esta lista y mándamela para encontrar la causa.</p><textarea class="in f" readonly style="width:100%;height:260px;font-size:12px">' + esc(txt || 'Ninguna') + '</textarea><div class="btns"><button class="btn f" data-act="freezeCopy">Copiar</button><button class="btn ghost f" data-act="freezeClear">Borrar lista</button><button class="btn ghost f" data-act="closeModal">Cerrar</button></div>');
+    },
+    freezeCopy: function () { var t = document.querySelector('.modal textarea'); if (t) { t.select(); try { navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); } MV.toast('Copiado'); } },
+    freezeClear: function () { MV.save('freezes', []); MV.closeModal(true); MV.rerender(); },
     openDiag: function () { if (AU.current()) AU.stop(); if (A && A.openDiag) A.openDiag(); else MV.toast('Disponible en la app instalada'); },
     ytResume: function () {
       if (MV.ytPlayer.isOpen()) { if (MV.ytPlayer.isMini()) MV.ytPlayer.act('max'); MV.ytPlayer.act('toggle'); return; }
@@ -5257,7 +5332,7 @@
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-    var fn = ACT[el.dataset.act]; if (!fn) return;
+    var fn = ACT[el.dataset.act]; if (!fn) return; MV._lastAct = el.dataset.act;
     e.preventDefault(); fn(el.dataset.arg, el);
   });
 
@@ -6427,7 +6502,8 @@
     function t(act, arg, ic, name, sub, fid, extra) { return '<button class="utile glass f" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : '') + ' data-fid="u-' + fid + '"' + (extra || '') + ' style="animation-delay:' + (n++) * 0.03 + 's"><span class="uic">' + ic + '</span><span class="ut"><b>' + name + '</b><span>' + sub + '</span></span></button>'; }
     function u(id) { var x = U[id]; return x ? t('nav', x[0], IC[x[2]], x[1], x[3], x[0]) : ''; }
     function sec(title, tiles) { tiles = tiles.filter(Boolean); return tiles.length ? '<h3 class="usec">' + title + '</h3><div class="utilgrid">' + tiles.join('') + '</div>' : ''; }
-    var diag = t('openDiag', '', IC.settings, MV.device.desktop ? 'Soporte MiVibra PC' : MV.device.tv ? 'Soporte MiVibra · TV box' : 'Diagnóstico MiVibra', MV.device.desktop ? 'Diagnóstico, limpieza y optimización' : 'Revisa y mejora tu equipo', 'diag');
+    var frz = (MV.load('freezes', []) || []).length;
+    var diag = (frz ? t('freezeLog', '', IC.diag, 'Trabas registradas', frz + ' veces la app dejó de responder · mándame esta lista', 'frz') : '') + t('openDiag', '', IC.settings, MV.device.desktop ? 'Soporte MiVibra PC' : MV.device.tv ? 'Soporte MiVibra · TV box' : 'Diagnóstico MiVibra', MV.device.desktop ? 'Diagnóstico, limpieza y optimización' : 'Revisa y mejora tu equipo', 'diag');
     return top('Utilidades') +
       sec('Música y audio', [u('music'), u('podcast'), u('radio')]) +
       sec('Videos y en vivo', [u('youtube'), t('nav', 'party', IC.chat || IC.play, 'Fiesta', MV.party && MV.party.on ? 'Sala ' + MV.party.code + ' · ver juntos' : 'Ver juntos con amigos, chat y voz', 'party'), t('nav', 'streams', IC.play, 'Twitch y Kick', 'Transmisiones en vivo aquí mismo', 'streams'), u('telegram')]) +
