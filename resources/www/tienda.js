@@ -321,7 +321,18 @@
       (g.portada ? '<img src="' + esc(media(g.portada)) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + badge(g) + '</button>' +
       '<div class="td-body">' + (isAdmin() ? '<button class="td-del f" data-act="tdRemove" data-arg="' + esc(g.id) + '" aria-label="Eliminar de la Tienda" title="Eliminar de la Tienda">✕</button>' : '') + '<b>' + esc(g.nombre) + (g._oculto ? ' <small class="muted">(oculto)</small>' : '') + '</b><span class="muted">' + esc((g.formato ? FMT[g.formato] + (g.ext && isAdmin() && !avail(g) ? ' · no disponible aquí' : '') + ' · ' : '') + (g.corto || g.categoria || '')) + '</span><div id="tdB-' + esc(g.id) + '">' + btnHtml(g) + '</div></div></div>';
   }
+  /** La tienda de la versión de TV ve qué está instalado y cuánto va cada descarga */
+  var natT = 0;
+  function natPush() { try { if (A && A.natStore) A.natStore(JSON.stringify({ inst: Object.keys(ST.inst), busy: busy })); } catch (e) {} }
+  /** Catálogo completo (la lista pública + las carpetas que publicaste) para la tienda de la versión de TV */
+  function natCat() {
+    try { if (A && A.natReply) A.natReply('storeCat', JSON.stringify(allCat().filter(function (g) { return g.tipo !== 'dlc'; }).map(function (g) {
+      var pt = g.portada || ''; if (IARX.test(pt)) pt = ''; var img = ''; try { img = pt ? media(pt) : ''; } catch (e) {}
+      return { id: g.id, nombre: g.nombre || '', portada: /^https?:/.test(img) ? img : '', sistema: (sysOf(g.sistema) || {}).name || g.sistema || '', categoria: g.categoria || '', corto: g.corto || g.descripcion || '', formato: g.formato || '' };
+    }))); } catch (e) {}
+  }
   function paint(g) {
+    clearTimeout(natT); natT = setTimeout(natPush, 250);
     var el = document.getElementById('tdB-' + g.id); if (el) el.innerHTML = btnHtml(g);
     var m = document.getElementById('tdM-' + g.id); if (m) m.innerHTML = btnHtml(g, true);
   }
@@ -695,6 +706,17 @@
     tdCat: function (c) { catSel = c; MV.rerender(); },
     tdSysOpen: function (id) { sysSel = id || ''; catSel = 'Todos'; MV.rerender(); window.scrollTo(0, 0); },
     tdOpen: function (id) { var g = byId(id); if (g) detail(g); },
+    // Desde la versión de TV: descargar sin abrir esta versión, y jugar volviendo allá al cerrar
+    natTdGet: function (id) { load().then(function () { var g = byId(id); if (!g) { MV.toast('No se encontró ese juego en la Tienda. Actualiza y vuelve a intentar.'); natPush(); return; } Promise.resolve(install(g)).then(function () { natPush(); setTimeout(function () { if (MV.natSyncNow) MV.natSyncNow(); }, 4000); }); }); },
+    natTdState: function () { load().then(function () { natPush(); natCat(); }); },
+    natTdDel: function (id) { load().then(function () { var g = byId(id); if (g) Promise.resolve(uninstall(g)).then(function () { natPush(); setTimeout(function () { if (MV.natSyncNow) MV.natSyncNow(); }, 3000); }); }); },
+    natTdPlay: function (id) { load().then(function () { var g = byId(id); if (!g) return;
+      // Juego web: lo abre la versión de TV en su propia pantalla; los demás (ROM, app, PC) se preparan aquí por detrás
+      if (!g.ext && A && A.natPlayUrl) { var dl = Object.keys(ST.inst).filter(function (k) { return ST.inst[k].de === g.id; }); var local = NATIVE && (g.archivos || []).every(function (f) { return ST.files[f.p]; });
+        A.natPlayUrl((local ? LOCAL : BASE) + g.ruta + (dl.length ? '?dlc=' + dl.join(',') : '')); return; }
+      MV._mvNat = true; play(g); }); },
+    // Desde la tienda de la versión de TV: abre la tienda con ese juego (carga la lista si hace falta)
+    natTd: function (id) { load().then(function () { MV.go('tienda'); setTimeout(function () { var g = byId(id); if (g) detail(g); }, 300); }); },
     tdGet: function (id) { var g = byId(id); if (g) install(g); },
     tdUpdAll: function () { updates().reduce(function (p, g) { return p.then(function () { return install(g); }); }, Promise.resolve()); },
     tdPlay: function (id) { var g = byId(id); if (g) { if (MV.modalOpen()) MV.closeModal(true); if ((!g.formato || g.formato === 'web') && MV.onlineMenu && MV.onlineHas(g.id)) MV.onlineMenu(g.id, function () { play(g); }); else play(g); } },

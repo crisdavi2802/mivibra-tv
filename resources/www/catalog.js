@@ -1582,7 +1582,13 @@
 
   // ---------- Carga y combinación de todas las listas ----------
   function retag(o) { if (o.type === 'book') return o; try { return tags(o); } catch (e) { return o; } }
-  var ST_V = 6, ST_SESSION = {}; // sube cuando cambia la forma de leer los addons (fuerza recargarlos)
+  var ST_V = 7, ST_SESSION = {}; // sube cuando cambia la forma de leer los addons (fuerza recargarlos)
+  /** Versión de TV: las listas que solo la app sabe leer (plugins, Jellyfin, Plex, páginas web, MAC…) se leen aquí y se le pasan */
+  MV.natLoadOthers = function (each) {
+    var NT = { m3u: 1, url: 1, file: 1, xtream: 1, stremio: 1, '': 1 };
+    var ls = (S.lists || []).filter(function (l) { return MV.listOn(l) && !NT[l.type || ''] && l.type !== 'books'; });
+    return ls.reduce(function (p, l) { return p.then(function () { return loadList(l, false, false).then(function (items) { each(l, items || []); }).catch(function () {}); }); }, Promise.resolve());
+  };
   function loadList(list, force, bg, stale) { return MV.hold('list-' + list.id, 'Cargando lista · ' + String(list.name || '').slice(0, 50), loadList0(list, force, bg, stale)); }
   function loadList0(list, force, bg, stale) {
     // En segundo plano los addons se leen completos (todas las páginas de cada catálogo); al abrir, rápido
@@ -2010,6 +2016,39 @@
     if (keys.length > 6000) keys.sort(function (a, b) { return PROBE[a].ts - PROBE[b].ts; }).slice(0, keys.length - 5000).forEach(function (k) { delete PROBE[k]; });
     MV.save('probe', PROBE);
   }
+  // ---------- «Solo canales que funcionan»: cada canal se prueba (unos pocos a la vez) y el resultado se guarda 12 h ----------
+  var LIVE_TTL = 12 * 3600e3;
+  MV.probeOf = function (it) {
+    var p = it && PROBE[it.url];
+    if (p && Date.now() - p.ts < LIVE_TTL) return p.ok;
+    return it && it.dead ? false : undefined;
+  };
+  var LCHK = { run: 0, done: 0, total: 0, bad: 0 };
+  MV.liveCheckState = function () { return LCHK; };
+  /** Prueba los canales que faltan (en orden) hasta 'max'; onStep se llama cada tanto para refrescar */
+  MV.liveCheck = function (items, max, onStep) {
+    if (!MV.native || !(window.Android && window.Android.probe)) return;
+    var todo = items.filter(function (i) { return i.url && MV.probeOf(i) === undefined; }).slice(0, max || 600);
+    var token = ++LCHK.run; LCHK.done = 0; LCHK.total = todo.length; LCHK.bad = 0;
+    if (!todo.length) { LCHK.total = 0; return; }
+    var idx = 0;
+    function batch() {
+      if (token !== LCHK.run || MV.playing) { if (token === LCHK.run && MV.playing) setTimeout(batch, 5000); return; }
+      var part = todo.slice(idx, idx + 8); idx += part.length;
+      if (!part.length) { LCHK.total = 0; saveProbe(); if (onStep) onStep(true); return; }
+      MV.call('probe', [JSON.stringify(part.map(function (it) { return { url: MV.xtFresh ? MV.xtFresh(it.url) : it.url, ua: it.ua || '', ref: it.ref || '' }; }))]).then(function (res) {
+        var ts = Date.now();
+        part.forEach(function (it, i) { var x = (res || [])[i] || {}; PROBE[it.url] = { ok: !!x.ok, ms: x.ms || 99999, ts: ts }; if (!x.ok) LCHK.bad++; });
+      }).catch(function () {}).then(function () {
+        LCHK.done += part.length;
+        if (LCHK.done % 40 === 0) saveProbe();
+        if (onStep) onStep(false);
+        setTimeout(batch, 120);
+      });
+    }
+    batch();
+  };
+  MV.liveCheckStop = function () { LCHK.run++; LCHK.total = 0; };
   MV.checkDupes = function (force) {
     if (!MV.native || S.dupes.running) return Promise.resolve();
     if (force) PROBE = {};

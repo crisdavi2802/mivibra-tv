@@ -1,8 +1,8 @@
 {
   "name": "mivibra-tv-linux-puro",
   "productName": "MiVibra TV",
-  "version": "1.0.610",
-  "description": "MiVibra TV para Linux: tus listas, películas, series, YouTube y juegos clásicos. Port no oficial del escritorio oficial 1.0.610 (GPL-3.0), sin listas ni addons añadidos.",
+  "version": "1.0.680",
+  "description": "MiVibra TV para Linux: tus listas, películas, series, YouTube y juegos clásicos. Port no oficial del escritorio oficial 1.0.680 (GPL-3.0), sin listas ni addons añadidos.",
   "author": "MiVibra Grupo Empresarial",
   "license": "GPL-3.0",
   "main": "main.js",

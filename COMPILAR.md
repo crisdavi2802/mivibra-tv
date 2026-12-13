@@ -1,6 +1,6 @@
-# Compilar MiVibra TV para Linux 1.0.610
+# Compilar MiVibra TV para Linux 1.0.680
 
-Este árbol ya incluye todo lo necesario para compilar: código Electron, interfaz oficial 1.0.610
+Este árbol ya incluye todo lo necesario para compilar: código Electron, interfaz oficial 1.0.680
 (`resources/www`), EmulatorJS y sus núcleos (`resources/ejs`), manifiesto Flatpak y scripts.
 
 ## Requisitos
@@ -39,10 +39,10 @@ npm run dist
 
 Genera en `dist/`:
 
-- `MiVibraTV-Linux-1.0.610-x86_64.AppImage`
-- `MiVibraTV-Linux-1.0.610-amd64.deb`
-- `MiVibraTV-Linux-1.0.610-x86_64.rpm`
-- `MiVibraTV-Linux-1.0.610-x64.pacman`
+- `MiVibraTV-Linux-1.0.680-x86_64.AppImage`
+- `MiVibraTV-Linux-1.0.680-amd64.deb`
+- `MiVibraTV-Linux-1.0.680-x86_64.rpm`
+- `MiVibraTV-Linux-1.0.680-x64.pacman`
 
 También puedes compilar un formato concreto:
 
@@ -81,7 +81,7 @@ Genera `dist/SHA256SUMS` para los cinco paquetes.
 | `preload.js`, `player-preload.js`, `game-preload.js` | Puentes seguros con la interfaz |
 | `lib/` | Servidor local, red, almacenamiento, EPG, mandos, archivos y emuladores |
 | `web/` | Reproductor y página de juegos |
-| `resources/www/` | Interfaz y recursos oficiales 1.0.610 |
+| `resources/www/` | Interfaz y recursos oficiales 1.0.680 |
 | `resources/ejs/` | EmulatorJS y núcleos incluidos |
 | `flatpak/` | Manifiesto, lanzador, metadatos e icono |
 | `build/` | Recursos de electron-builder y scripts de postinstalación |

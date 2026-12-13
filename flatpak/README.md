@@ -42,7 +42,7 @@ El script:
 1. Genera `dist/linux-unpacked` con `electron-builder` si no existe.
 2. Copia la app a `flatpak/staging/app`.
 3. Construye e instala la app en la instalación Flatpak del usuario.
-4. Genera `dist/MiVibraTV-Linux-1.0.610-x86_64.flatpak`.
+4. Genera `dist/MiVibraTV-Linux-1.0.680-x86_64.flatpak`.
 
 ## Probar
 

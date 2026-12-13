@@ -329,6 +329,8 @@
   document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) document.documentElement.classList.remove('typing'); }, 80); });
   // ---------- Avisos ----------
   MV.toast = function (msg, ms) {
+    // Con la versión de TV al frente, el aviso sale allá (esta pantalla está escondida)
+    try { var W = window.Android; if (W && W.natToast && W.nativeMode && W.nativeMode() && !W.webLite()) W.natToast(String(msg)); } catch (e) {}
     var box = document.getElementById('toast'), el = document.createElement('div');
     el.textContent = msg; box.appendChild(el);
     setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 450); }, ms || 2600);
@@ -395,6 +397,13 @@
     root = root || MV.scope();
     // Primero el contenido (no el menú lateral): así el menú se cierra al elegir una sección
     var el = root.querySelector('[data-autofocus].f') || root.querySelector('.view-in .f.on') || root.querySelector('.view-in .f') || root.querySelector('.main .f') || root.querySelector('.f');
+    // En celular y tablet nunca se pone el cursor solo en una caja de texto: abría el teclado y escondía la barra de abajo
+    var touch = !(MV.device && MV.device.tv) && (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+    if (el && touch && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.hasAttribute('data-autofocus')) {
+      var all = root.querySelectorAll('.view-in .f, .main .f'); el = null;
+      for (var i = 0; i < all.length; i++) if (!/^(INPUT|TEXTAREA|SELECT)$/.test(all[i].tagName)) { el = all[i]; break; }
+      if (!el) return;
+    }
     if (el) { el.focus({ preventScroll: true }); reveal(el); }
   };
   var fastMove = false;

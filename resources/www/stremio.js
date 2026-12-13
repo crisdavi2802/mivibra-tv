@@ -92,11 +92,12 @@
   };
   var trRunning = false;
   /** Traduce en segundo plano (con tu clave de TMDB) los títulos de addons que vienen en inglés. */
+  var NONLAT = /[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
   MV.stTranslate = function () {
     if (trRunning || MV.playing || !(S.prefs.tmdbKey || '').trim()) return;
     var es = ES(), seen = {};
     // Las series se revisan otra vez si se guardaron antes de reconocer novelas (v 2)
-    var todo = (S.items || []).filter(function (i) { if (!i.st || (es[i.st.id] && es[i.st.id].v === 3 && ('t' in es[i.st.id] || !es[i.st.id].n)) || seen[i.st.id]) return false; seen[i.st.id] = 1; return true; });
+    var todo = (S.items || []).filter(function (i) { if (!i.st || (es[i.st.id] && es[i.st.id].v === 4 && ('t' in es[i.st.id] || !es[i.st.id].n)) || seen[i.st.id]) return false; seen[i.st.id] = 1; return true; });
     if (!todo.length) return;
     trRunning = true;
     var n = 0, changed = 0, tids = 0;
@@ -104,6 +105,7 @@
       (S.items || []).forEach(function (it) {
         if (it.st && it.st.id === id && d.t && !it.tid) { it.tid = (it.type === 'series' ? 'tv' : 'movie') + ':' + d.t; tids++; }
         if (!it.st || it.st.id !== id) return;
+        if (!d.n && it.orig && d.v === 4 && NONLAT.test(it.name || '') && !NONLAT.test(it.orig)) it.name = it.orig + (it.year && !/\(\d{4}\)/.test(it.orig) ? ' (' + it.year + ')' : '');
         if (d.n) it.name = d.n + (it.year && !/\(\d{4}\)/.test(d.n) && it.type === 'movie' ? ' (' + it.year + ')' : it.year && it.type === 'series' && !/\(\d{4}\)/.test(d.n) ? ' (' + it.year + ')' : '');
         if (d.p) it.plot = d.p;
         if (d.g) { it.genre = d.g; it.group = catFor(d.g, /^Anime/.test(it.group || ''), it.type); }
@@ -122,7 +124,10 @@
           return isAnimeIt(it) ? (rs.filter(function (x) { return x.original_language === 'ja' || (x.genre_ids || []).indexOf(16) >= 0; })[0] || null) : rs[0] || null;
         });
       q.then(function (x) {
-        var d = x ? { v: 3, t: x.id || 0, ol: x.original_language || '', n: x.title || x.name || '', p: x.overview || '', g: (x.genre_ids || []).map(function (g) { return TMDB_G[g]; }).filter(Boolean).join(', ') } : { v: 3, n: '' };
+        // Si TMDB no tiene el título en español y devuelve el original en otro alfabeto (chino, japonés, coreano…), se deja el nombre del addon
+        var tn = x ? (x.title || x.name || '') : '';
+        if (tn && NONLAT.test(tn) && !NONLAT.test(it.orig || it.name || '')) tn = '';
+        var d = x ? { v: 4, t: x.id || 0, ol: x.original_language || '', n: tn, p: x.overview || '', g: (x.genre_ids || []).map(function (g) { return TMDB_G[g]; }).filter(Boolean).join(', ') } : { v: 4, n: '' };
         // Telenovela solo si TMDB la marca como tal (género "Soap"): nada de adivinar por país
         if (x && it.type === 'series' && (x.genre_ids || []).indexOf(10766) >= 0 && !/telenovela/i.test(d.g)) d.g = 'Telenovela' + (d.g ? ', ' + d.g : '');
         es[id] = d; if (d.n || d.p) { apply(id, d); changed++; }
@@ -149,7 +154,7 @@
     // Rápida: ~500 por catálogo. Completa (en segundo plano): sigue pidiendo páginas hasta que el addon no tenga más.
     // Los topes son los mismos en todos los equipos, así el celular y la TV muestran lo mismo.
     var tvLow = MV.device && MV.device.tv && !MV.device.desktop;
-    var LIM = deep ? (tvLow ? { cat: 1500, pages: 80, genres: 40, cats: 120, total: 15000 } : { cat: 3000, pages: 160, genres: 60, cats: 160, total: 30000 }) : { cat: 500, pages: 25, genres: 12, cats: 90, total: 8000 };
+    var LIM = deep ? (tvLow ? { cat: 4000, pages: 200, genres: 80, cats: 250, total: 50000 } : { cat: 10000, pages: 500, genres: 200, cats: 500, total: 150000 }) : { cat: 1000, pages: 50, genres: 30, cats: 200, total: 20000 };
     var b = base(list.url);
     return MV.stremioManifest(list.url).then(function (man) {
       list.man = { name: man.name, resources: man.resources, types: man.types, idPrefixes: man.idPrefixes, logo: man.logo || '' };
@@ -215,6 +220,48 @@
             metas.forEach(function (m) {
               if (out.length >= LIM.total) return;
               if (!m || !m.id || seen[c.type + m.id]) return; seen[c.type + m.id] = 1;
+              out.push(metaItem(m, c, list, man));
+            });
+          });
+        });
+      }
+      function worker() { var c = queue.shift(); return c ? runOne(c).catch(function () {}).then(worker) : Promise.resolve(); }
+      for (var w = 0; w < 6; w++) workers.push(worker());
+      return Promise.all(workers).then(function () { assemble(); list._stFailed = failedCats; return out; });
+    });
+  };
+  /** Buscar en vivo en tus addons (los que tienen búsqueda): trae títulos que no están en los catálogos que ya se leyeron.
+   *  Nunca trae +18 (eso queda en su sección). */
+  var ADULT_RX = /(xxx|\+ ?18|18 ?\+|\badult|porn|er[oó]tic|hentai|playboy|sexy|sensual|onlyfans|brazzers)/i;
+  var MANC = {};
+  MV.stSearchAll = function (q) {
+    q = String(q || '').trim(); if (q.length < 2) return Promise.resolve([]);
+    var ls = (S.lists || []).filter(function (l) { return l && l.type === 'stremio' && l.url && (!MV.listOn || MV.listOn(l)); });
+    var seenB = {};
+    var jobs = ls.filter(function (l) { var b = base(l.url); if (seenB[b]) return false; seenB[b] = 1; return true; }).map(function (list) {
+      var b = base(list.url);
+      return (MANC[b] ? Promise.resolve(MANC[b]) : withTimeout(MV.stremioManifest(list.url), 10000).then(function (m) { MANC[b] = m; return m; })).then(function (man) {
+        if ((man.behaviorHints && man.behaviorHints.adult) || ADULT_RX.test((list.name || '') + ' ' + (man.name || '') + ' ' + (man.id || ''))) return [];
+        var cats = (man.catalogs || []).filter(function (c) {
+          if (!c || !c.id || /^(tv|channel|channels|events?|radio)$/i.test(c.type || '') || ADULT_RX.test((c.name || '') + ' ' + c.id)) return false;
+          return (c.extra || []).some(function (e) { return e && e.name === 'search'; }) || (c.extraSupported || []).indexOf('search') >= 0;
+        });
+        // Se busca en todos sus catálogos con búsqueda (como la versión de TV): cada uno puede traer títulos distintos (temporadas, otros nombres)
+        return Promise.all(cats.map(function (c) {
+          return withTimeout(MV.getJSON(b + '/catalog/' + c.type + '/' + encodeURIComponent(c.id) + '/search=' + encodeURIComponent(q) + '.json'), 12000)
+            .then(function (j) { return ((j && j.metas) || []).filter(function (m) { return m && m.id && m.name && !ADULT_RX.test(m.name + ' ' + (m.genres || []).join(' ')); }).slice(0, 40).map(function (m) { return metaItem(m, c, list, man); }); })
+            .catch(function () { return []; });
+        })).then(function (r) { return [].concat.apply([], r); });
+      }).catch(function () { return []; });
+    });
+    return Promise.all(jobs).then(function (r) {
+      var seen = {}, out = [];
+      [].concat.apply([], r).forEach(function (it) { if (!seen[it.key]) { seen[it.key] = 1; out.push(it); } });
+      return out;
+    });
+  };
+  /** Un título del addon → película o serie de MiVibra */
+  function metaItem(m, c, list, man) {
               var year = String(m.releaseInfo || m.year || '').slice(0, 4);
               var t = m.type === 'movie' || m.type === 'series' ? m.type : /^(series|anime|tv ?shows?|shows?)$/i.test(c.type) ? 'series' : 'movie';
               // Tipo propio del addon (por ejemplo "Porn"): se recuerda para pedirle los enlaces con ese tipo
@@ -224,7 +271,7 @@
               var nm = (es && es.n) || m.name;
               var name = nm + (/^\d{4}$/.test(year) && !/\(\d{4}\)/.test(nm) ? ' (' + year + ')' : '');
               var gtxt = (es && es.g) || (m.genres || []).join(', ');
-              out.push({
+              return ({
                 // La clave sigue siendo la del nombre original: así no se pierde el avance al traducirse
                 key: (t === 'series' ? 'series:' : 'movie:') + MV.norm(m.name + (t === 'movie' && year ? ' ' + year : '')),
                 type: t, name: name, year: /^\d{4}$/.test(year) ? year : '', orig: m.name,
@@ -235,15 +282,7 @@
                 group: catFor(gtxt, isAnime, t), src: (list.name || man.name) + ' · ' + (c.name || ''),
                 st: TYH[m.id] ? { id: m.id, type: t, list: list.id, ty: TYH[m.id] } : { id: m.id, type: t, list: list.id }, list: list.id, url: ''
               });
-            });
-          });
-        });
-      }
-      function worker() { var c = queue.shift(); return c ? runOne(c).catch(function () {}).then(worker) : Promise.resolve(); }
-      for (var w = 0; w < 6; w++) workers.push(worker());
-      return Promise.all(workers).then(function () { assemble(); list._stFailed = failedCats; return out; });
-    });
-  };
+  }
 
   /** Enlaces para ver: se piden a todos los addons que ofrecen "stream" para ese tipo e id. */
   // Ids alternos: si el catálogo usa ids propios (tmdb:, de AnimeStream, etc.) y los addons de enlaces solo entienden IMDb (tt…)
@@ -489,6 +528,8 @@
     return S.prefs.latOnly && c.lat !== undefined && it.olang !== 'es' && !it.anime && !it.kdrama ? c.lat : c.ok;
   };
   /** Si después sí aparecieron capítulos, se quita la marca de "sin enlaces". */
+  /** Ya se revisó y ningún addon dio enlace directo (aunque sea una vez) */
+  MV.stNoLinks = function (it) { var c = it && it.st && lk()[it.st.type + ':' + it.st.id]; return !!(c && c.v === 2 && c.ok === false); };
   MV.stMarkAlive = function (it) {
     if (!it || !it.st) return; var k = it.st.type + ':' + it.st.id, c = lk()[k];
     if (c && !c.ok) { delete lk()[k]; MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1; }
@@ -501,13 +542,14 @@
     MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1;
   };
   var running = false, saveT = 0;
-  MV.stCheckLinks = function () {
-    if (running || MV.playing || !MV.S.prefs.stOnlyLinked) return;
+  MV.stCheckLinks = function (only) {
+    // only: revisar solo esos títulos (p. ej. lo que se ve en +18), aunque "Solo títulos con enlaces" esté apagado
+    if (running || MV.playing || (!only && !MV.S.prefs.stOnlyLinked)) return;
     var streamers = lists().filter(function (l) { var m = l.man || {}; return !m.resources || res(m, 'stream'); });
     if (!streamers.length) return;
     // Pendientes: sin revisar, o con un solo fallo de hace más de 6 h (se confirma antes de esconderlo)
     var need = function (i) { if (MV.stLinked(i) === undefined) return true; var c = lk()[i.st.type + ':' + i.st.id]; return !!(c && !c.ok && (c.miss || 1) < 2 && Date.now() - c.t > 6 * 3600e3); };
-    var todo = (MV.S.items || []).filter(function (i) { return i.st && !i.url && !i.xt && need(i); });
+    var todo = (MV.S.items || []).filter(function (i) { return i.st && !i.url && !i.xt && (!only || only[i.key]) && need(i); });
     if (!todo.length) return;
     running = true;
     var n = 0, found = 0;
@@ -517,7 +559,7 @@
       if (pr) for (var q = 0; q < todo.length; q++) if (pr[todo[q].key]) { pi = q; break; }
       var it = pi >= 0 ? todo.splice(pi, 1)[0] : todo.shift();
       if (it && !need(it)) return next();
-      if (!it) { if (--active > 0) return; running = false; MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1; if (found && MV.rerenderQuiet) MV.rerenderQuiet(); return; }
+      if (!it) { if (--active > 0) return; running = false; MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1; if ((found || only) && MV.rerenderQuiet) MV.rerenderQuiet(); return; }
       MV._stTorrents = 0;
       // Series: se usa el id real del primer capítulo que da el addon (y así se aprende su equivalente en IMDb)
       var idP = it.st.type !== 'series' ? Promise.resolve(it.st.id)
@@ -536,7 +578,7 @@
       }).catch(function () {}).then(function () {
         n++;
         // Cada 25 revisados se guarda y se muestra lo nuevo
-        if (n % (n < 100 ? 10 : 25) === 0) { MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1; if (found && MV.rerender) { found = 0; MV.rerender(); } }
+        if (n % (n < 100 ? 10 : 25) === 0) { MV.save('stLinks', lk()); MV._stLinkV = (MV._stLinkV || 0) + 1; if (found && (MV.rerenderQuiet || MV.rerender)) { found = 0; (MV.rerenderQuiet || MV.rerender)(); } }
         setTimeout(next, 150);
       });
     }
@@ -622,7 +664,7 @@
     // Plan A2: la lista de capítulos de TMDB (series nuevas o asiáticas que los addons aún no listan, o con el nombre en otro idioma).
     // Cada capítulo se pide a los addons como "tt…:temporada:capítulo", que es lo que entienden casi todos.
     function byTmdb() {
-      if (anim || !MV.tmdbTvInfo) return Promise.resolve([]);
+      if (!MV.tmdbTvInfo) return Promise.resolve([]);
       var m0 = /^tmdb:(\d+)/.exec(st.id || '');
       var idP = m0 ? Promise.resolve(+m0[1]) : item._tvId ? Promise.resolve(item._tvId) : MV.tmdbTvId ? MV.tmdbTvId(item) : Promise.resolve(null);
       return idP.then(function (tv) {
@@ -647,7 +689,8 @@
     return Promise.all(jobs).then(function (metas) {
       // Algunos catálogos (p. ej. Crunchyroll) dan la ficha pero sin números de capítulo: esa no sirve
       metas = metas.filter(function (m) { return m && eps(m).length; });
-      if (!metas.length) return byTmdb().then(function (t) { return t.length ? t : byName(); });
+      // Anime: primero Kitsu/Cinemeta por nombre; si tampoco, la lista de TMDB (como la versión de TV). Lo demás al revés.
+      if (!metas.length) return anim ? byName().then(function (n) { return n.length ? n : byTmdb(); }) : byTmdb().then(function (t) { return t.length ? t : byName(); });
       var meta = metas[0];
       var imdb = metas.map(function (m) { return m.imdb_id || (/^tt\d+$/.test(m.id) ? m.id : ''); }).filter(Boolean)[0] || (item._meta && item._meta.imdb) || '';
       if (imdb) MV.stAlt(st.id, imdb);

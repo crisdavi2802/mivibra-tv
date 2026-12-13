@@ -100,7 +100,7 @@
   }
   MV.go = function (name, arg, opts) {
     // Abierta desde la versión nativa (solo para Música, Lectura, Juegos…): volver al Inicio regresa a la nativa
-    if (name === 'home' && A && A.webLite && A.webLite() && A.backToNative) { A.backToNative(); return; }
+    if (name === 'home' && !MV._natGoing && A && A.webLite && A.webLite() && A.backToNative) { A.backToNative(); return; }
     opts = opts || {};
     if (!opts.replace && view.name !== 'boot' && !(view.name === name && view.arg === arg)) {
       var f = document.activeElement;
@@ -281,7 +281,9 @@
     if (quietT) return;
     quietT = setTimeout(function again() {
       if (Date.now() - (MV._lastKey || 0) < 5000 || Date.now() - (MV._lastTouch || 0) < 4000 || MV.playing || (MV.modalOpen && MV.modalOpen())) { quietT = setTimeout(again, 2000); return; }
-      quietT = null; MV.rerender();
+      quietT = null;
+      if (MV.viewName && MV.viewName() === 'detail') return;   // la ficha no se redibuja sola (cambiaba de temporada)
+      MV.rerender();
     }, 1500);
   };
   // Mientras se ve un video no se redibuja la pantalla de atrás (en LG/Samsung el reproductor comparte el mismo hilo
@@ -1406,8 +1408,20 @@
     var cats = [{ name: 'Todos', count: all.length }].concat(MV.groups(all));
     if (liveCat !== 'Todos' && !cats.some(function (c) { return c.name === liveCat; })) liveCat = 'Todos';
     var list = channelsOf(liveCat, all);
+    if ((SECQ.live || '').trim()) list = secMatch(all, SECQ.live);
+    // «Solo los que funcionan»: se esconden los que no abrieron y se van probando los de esta categoría
+    var canChk = !!(MV.native && A && A.probe && MV.probeOf), liveOk = canChk && !!P.liveOk, okNote = '';
+    if (liveOk) {
+      var nBad = 0, nUnk = 0;
+      list = list.filter(function (i) { var r = MV.probeOf(i); if (r === false) { nBad++; return false; } if (r === undefined) nUnk++; return true; });
+      var st = MV.liveCheckState();
+      if (nUnk && !st.total) { var cat0 = liveCat; MV.liveCheck(list, 800, function (end) { if (VIEWS.live && MV.viewName() === 'live' && liveCat === cat0) liveOkRefresh(end); }); st = MV.liveCheckState(); }
+      okNote = '<p class="muted" id="liveOkNote" style="margin:0 0 10px;font-size:13px">' + (st.total ? 'Probando canales: ' + st.done + ' de ' + st.total + '… ' : '') + (nBad ? nBad.toLocaleString('es') + ' sin señal ocultos.' : st.total ? '' : 'Todos los de esta categoría funcionan.') + '</p>';
+    } else if (MV.liveCheckStop && MV.liveCheckState && MV.liveCheckState().total) MV.liveCheckStop();
+    var okChip = canChk ? '<div class="chips filt" style="margin-bottom:8px"><button class="chip f' + (liveOk ? ' on' : '') + '" data-act="liveOk">' + (liveOk ? '✓ ' : '') + 'Solo los que funcionan</button></div>' : '';
     var lim = limits.live || 150;
-    return top('En vivo', tvTabs('live')) + loadingBlock() + filt +
+    if ((SECQ.live || '').trim()) return top('En vivo', tvTabs('live')) + loadingBlock() + secBox('live', 'canales en vivo') + '<div id="secBody"><div class="fsum"><b>' + list.length + '</b> <span>canales para “' + esc(SECQ.live.trim()) + '”</span></div>' + (list.length ? grid(list.slice(0, 300), 'ch', 'live-q') : '<div class="empty glass"><p class="muted">No hay canales con ese nombre.</p></div>') + '</div>';
+    return top('En vivo', tvTabs('live')) + loadingBlock() + secBox('live', 'canales en vivo') + '<div id="secBody">' + okChip + okNote + filt +
       '<div class="live"><div class="cats glass">' + cats.map(function (c) {
         return '<button class="cat f' + (c.name === liveCat ? ' on' : '') + '" data-act="liveCat" data-arg="' + esc(c.name) + '" data-fid="cat-' + MV.hash(c.name) + '"><span>' + esc(c.name) + '</span><small>' + c.count + '</small></button>';
       }).join('') + '</div><div class="chlist glass">' +
@@ -1419,8 +1433,19 @@
           (nn.now ? '<div class="prog"><i style="width:' + Math.round((Date.now() - nn.now.s) / (nn.now.e - nn.now.s) * 100) + '%"></i></div>' : '') + '</div>' +
           (fav ? '<span class="fav">' + IC.starFill.replace('<svg', '<svg width="18" height="18"') + '</span>' : '') + '</button>';
       }).join('') + (list.length > lim ? '<button class="btn ghost more f" data-act="more" data-arg="live">Ver más (' + (list.length - lim) + ')</button>' : '') : '<p class="muted" style="padding:20px">No hay canales en esta categoría.</p>') +
-      '</div></div>' + (MV.device.tv ? '<p class="muted" style="margin-top:10px;font-size:13px">Consejo: con el botón Menú del control (o Y en el mando) agregas el canal enfocado a favoritos.</p>' : '');
+      '</div></div></div>' + (MV.device.tv ? '<p class="muted" style="margin-top:10px;font-size:13px">Consejo: con el botón Menú del control (o Y en el mando) agregas el canal enfocado a favoritos.</p>' : '');
   };
+  // Mientras se prueban, la lista se actualiza sola (sin tocar la caja de búsqueda ni moverte de lugar)
+  var lokT = 0;
+  function liveOkRefresh(end) {
+    var now = Date.now(); if (!end && now - lokT < 4000) { var st = MV.liveCheckState(), n = document.getElementById('liveOkNote'); if (n && st.total) n.firstChild && (n.textContent = 'Probando canales: ' + st.done + ' de ' + st.total + '…'); return; }
+    lokT = now;
+    if (Date.now() - (MV._lastKey || 0) < 3000 || Date.now() - (MV._lastTouch || 0) < 2500) return;
+    var ob = document.getElementById('secBody'); if (!ob) return;
+    var main = document.querySelector('.main'), top0 = main ? main.scrollTop : 0;
+    var tmp = document.createElement('div'); tmp.innerHTML = VIEWS.live(); var nb = tmp.querySelector('#secBody'); if (nb) ob.innerHTML = nb.innerHTML;
+    if (main) main.scrollTop = top0;
+  }
   function channelsOf(cat, all) {
     if (cat === 'Todos') return all;
     if (cat === 'Favoritos') { var f = {}; MV.favs().forEach(function (x) { f[x.key] = 1; }); return all.filter(function (i) { return f[i.key]; }); }
@@ -1618,9 +1643,56 @@
   /** Del oeste / vaqueros / western: por género (categoría o ficha de TMDB) o por el nombre. */
   var WEST_RX = /\b(western|westerns|wéstern|vaqueros?|cowboys?|del oeste|lejano oeste|far west|pistoleros?)\b/i;
   function isWestern(i) { return (i.genres || []).indexOf('western') >= 0 || WEST_RX.test(i.group || '') || WEST_RX.test(i.name || ''); }
+  // ---------- Buscador propio de cada pestaña (Películas, Series, Anime, K-drama, Novelas, Documentales, Infantil, En vivo) ----------
+  var SECQ = {};
+  function secBox(vkey, label) {
+    return '<div class="booksearch secq" style="margin:0 0 12px"><input class="in f" id="secQ" data-v="' + vkey + '" placeholder="Buscar en ' + esc(label) + '…" value="' + esc(SECQ[vkey] || '') + '" autocomplete="off" enterkeyhint="search"></div>';
+  }
+  function secMatch(list, q) {
+    var w = MV.norm(q).split(' ').filter(Boolean); if (!w.length) return list;
+    var out = list.filter(function (i) { var t = MV.norm((i.name || '') + ' ' + (i.orig || '')); return w.every(function (x) { return t.indexOf(x) >= 0; }); });
+    var q0 = MV.norm(q);
+    return out.sort(function (a, b) { return (MV.norm(a.name).indexOf(q0) === 0 ? 0 : 1) - (MV.norm(b.name).indexOf(q0) === 0 ? 0 : 1); });
+  }
+  // Al escribir solo se cambia lo de abajo (la caja no se vuelve a dibujar: así el teclado no pierde el espacio ni las letras)
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (!el || el.id !== 'secQ') return;
+    clearTimeout(el._t); el._t = setTimeout(function () {
+      var v = el.getAttribute('data-v'); SECQ[v] = el.value;
+      if (v === 'adult') { ADQ = el.value; limits['adult-live'] = limits['adult-vod'] = 60; }
+      var ob = document.getElementById('secBody'), fn = VIEWS[v];
+      if (!ob || !fn) return;
+      var tmp = document.createElement('div'); tmp.innerHTML = fn();
+      var nb = tmp.querySelector('#secBody'); if (nb) ob.innerHTML = nb.innerHTML;
+    }, 280);
+  });
+  document.addEventListener('keydown', function (e) { var el = e.target; if (el && el.id === 'secQ' && e.key === 'Enter') { MV._typedAt = Date.now(); el.blur(); } });
+  // Lo que tus addons tienen y no está en esta pestaña (solo películas y series)
+  var SECADD = {};
+  function secAddons(vkey, q, have) {
+    var el = document.getElementById('secAdd'); if (!el || !MV.stSearchAll || MV.isKids() || vkey === 'infantil') return;
+    var k = vkey + '|' + MV.norm(q); if (MV.norm(q).length < 3) return;
+    var fill = function () {
+      var r = SECADD[k], el2 = document.getElementById('secAdd'); if (!el2 || MV.norm(SECQ[vkey] || '') !== MV.norm(q)) return;
+      if (!r || r.loading) { el2.innerHTML = '<p class="muted" style="margin:10px 2px">Buscando también en tus addons…</p>'; return; }
+      var it = r.items.filter(function (i) { if (have[i.key]) return false; if (vkey === 'movies') return i.type === 'movie'; if (vkey === 'series' || vkey === 'kdrama' || vkey === 'novelas') return i.type === 'series'; return true; }).slice(0, 40)
+        .map(function (i) { var b = S.byKey[i.key]; if (!b) reg(i); return b || i; });
+      el2.innerHTML = it.length ? row('En tus addons', it, 'poster', it.length + '') : '';
+    };
+    if (!SECADD[k]) { SECADD[k] = { loading: true }; MV.stSearchAll(q).then(function (items) { SECADD[k] = { items: items }; }, function () { SECADD[k] = { items: [] }; }).then(fill); }
+    fill();
+  }
   function catalogView(vkey, title, items, kind) {
     if (!S.lists.some(MV.listOn)) return top(title) + emptyLists();
     var all = MV.visible(items);
+    var sq = (SECQ[vkey] || '').trim();
+    if (sq) {
+      var found = secMatch(all, sq), have = {}; found.forEach(function (i) { have[i.key] = 1; });
+      setTimeout(function () { secAddons(vkey, sq, have); }, 0);
+      return top(title) + loadingBlock() + secBox(vkey, title.toLowerCase()) + '<div id="secBody"><div id="secAdd"></div>' +
+        '<div class="fsum"><b>' + found.length + '</b> <span>' + (found.length === 1 ? 'resultado' : 'resultados') + ' en ' + esc(title.toLowerCase()) + ' para “' + esc(sq) + '”</span></div>' +
+        (found.length ? grid(found.slice(0, 300), kind, vkey) : '<div class="empty glass"><p class="muted">No está en ' + esc(title.toLowerCase()) + '. Mira arriba si tus addons lo tienen.</p></div>') + '</div>';
+    }
     // "Solo títulos con enlaces": los de esta sección se revisan primero; mientras tanto se avisa cuántos faltan
     var stPend = 0;
     if (P.stOnlyLinked && MV.stLinked) {
@@ -1676,8 +1748,8 @@
     var hid = MV.hiddenByFilters(items);
     if (hid) bar += '<div class="fsum hidn"><span>' + hid + (hid === 1 ? ' título oculto' : ' títulos ocultos') + ' por ' + [P.hideUnreleased !== false ? '“Ocultar lo que no se ha estrenado”' : '', P.latOnly ? '“Solo español latino”' : '', P.stOnlyLinked ? '“Solo títulos con enlaces”' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1') + '</span><button class="btn ghost sm f" data-act="showHidden">Verlos también</button></div>';
     else if (MV._showHidden && (P.latOnly || P.stOnlyLinked || P.hideUnreleased !== false)) bar += '<div class="fsum hidn"><span>Mostrando también lo que ocultan tus filtros</span><button class="btn ghost sm f" data-act="showHidden">Volver a ocultarlos</button></div>';
-    return top(title) + loadingBlock() + bar + (active.length || cur || mode !== 'rows' ? summary : '') +
-      (list.length ? (mode === 'rows' && !cur && !ysel ? catRows(vkey, list, kind) : grid(list, kind, vkey)) : stPend && !active.length ? '<div class="empty glass"><h2>Revisando qué títulos tienen enlaces…</h2><p class="muted">Tienes activado “Solo títulos con enlaces”. Faltan ' + stPend + ' por revisar en esta sección; van apareciendo solos a medida que se confirman.</p><div class="btns" style="justify-content:center"><button class="btn f" data-act="stLinkToggle">Mostrar todo mientras tanto</button></div></div>' : '<div class="empty glass"><h2>' + (active.length ? 'Nada con esos filtros' : 'No hay contenido aquí todavía') + '</h2><p class="muted">' + (active.length ? 'Prueba quitando algún filtro.' : 'Se llena con lo que traen tus listas M3U o tu cuenta Xtream.') + '</p>' + (active.length ? '<div class="btns" style="justify-content:center"><button class="btn f" data-act="clearFilters" data-arg="' + vkey + '">Limpiar filtros</button></div>' : '') + '</div>');
+    return top(title) + loadingBlock() + secBox(vkey, title.toLowerCase()) + '<div id="secBody">' + bar + (active.length || cur || mode !== 'rows' ? summary : '') +
+      (list.length ? (mode === 'rows' && !cur && !ysel ? catRows(vkey, list, kind) : grid(list, kind, vkey)) : stPend && !active.length ? '<div class="empty glass"><h2>Revisando qué títulos tienen enlaces…</h2><p class="muted">Tienes activado “Solo títulos con enlaces”. Faltan ' + stPend + ' por revisar en esta sección; van apareciendo solos a medida que se confirman.</p><div class="btns" style="justify-content:center"><button class="btn f" data-act="stLinkToggle">Mostrar todo mientras tanto</button></div></div>' : '<div class="empty glass"><h2>' + (active.length ? 'Nada con esos filtros' : 'No hay contenido aquí todavía') + '</h2><p class="muted">' + (active.length ? 'Prueba quitando algún filtro.' : 'Se llena con lo que traen tus listas M3U o tu cuenta Xtream.') + '</p>' + (active.length ? '<div class="btns" style="justify-content:center"><button class="btn f" data-act="clearFilters" data-arg="' + vkey + '">Limpiar filtros</button></div>' : '') + '</div>') + '</div>';
   }
   function catMoreModal(vkey, filter) {
     var cats = (MV._catAll || {})[vkey] || [], q = MV.norm(filter || '');
@@ -1995,26 +2067,39 @@
     });
     if (ADS === 'az') list = list.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     else if (ADS === 'new') list = list.slice().sort(function (a, b) { return (b.added || 0) - (a.added || 0); });
+    // Lo de addons que ya se sabe que no tiene enlaces no se muestra; lo que se ve se va revisando solo
+    var dead = 0, per = {};
+    // Si de un addon ya se revisaron varios y ninguno tiene enlace (p. ej. solo da torrents), se esconde todo lo de ese addon
+    list.forEach(function (i) { if (!i.st || i.url || !MV.stLinked) return; var p = per[i.st.list] = per[i.st.list] || { ok: 0, no: 0 }; if (MV.stNoLinks(i)) p.no++; else if (MV.stLinked(i) === true) p.ok++; });
+    list = list.filter(function (i) {
+      if (!i.st || i.url) return true;
+      if (MV.stNoLinks && MV.stNoLinks(i)) { dead++; return false; }
+      var p = per[i.st.list]; if (p && p.no >= 6 && !p.ok && MV.stLinked(i) !== true) { dead++; return false; }
+      return true;
+    });
     var live = list.filter(function (i) { return i.type === 'live'; }), vod = list.filter(function (i) { return i.type !== 'live'; });
+    var chk = {}, nchk = 0; vod.slice(0, (limits['adult-vod'] || 60) + 20).forEach(function (i) { if (i.st && !i.url && MV.stLinked && MV.stLinked(i) === undefined) { chk[i.key] = 1; nchk++; } });
+    if (nchk && MV.stCheckLinks) { MV._stPrio = chk; clearTimeout(MV._adChk); MV._adChk = setTimeout(function () { MV.stCheckLinks(chk); }, 800); }
+    if (dead || nchk) head += '<p class="muted" style="margin:-4px 0 10px;font-size:13px">' + (nchk ? 'Revisando cuáles tienen enlace… ' : '') + (dead ? dead + ' sin enlace ocultos.' : '') + '</p>';
     var nLive = all.filter(function (i) { return i.type === 'live'; }).length, nVod = all.length - nLive;
     var bar = '<div class="chips" style="align-items:center">' +
       [['all', 'Todo', all.length], ['live', 'Canales', nLive], ['vod', 'Películas y series', nVod]].filter(function (t) { return t[0] === 'all' || t[2]; }).map(function (t) { return '<button class="chip f' + (ADT === t[0] ? ' on' : '') + '" data-act="adultType" data-arg="' + t[0] + '">' + t[1] + ' <small>' + t[2] + '</small></button>'; }).join('') +
       [['', 'Orden de la lista'], ['az', 'A–Z'], ['new', 'Recientes']].map(function (o) { return '<button class="chip f' + (ADS === o[0] ? ' on' : '') + '" data-act="adultSort" data-arg="' + o[0] + '">' + o[1] + '</button>'; }).join('') +
-      '<input class="in f" id="adultQ" placeholder="Buscar en Adultos…" value="' + esc(ADQ) + '" style="max-width:300px;margin-left:auto" autocomplete="off" enterkeyhint="search"></div>' +
+      '</div>' +
       (gnames.length > 1 ? '<div class="chips"><button class="chip f' + (!ADG ? ' on' : '') + '" data-act="adultGroup" data-arg="">Todas las categorías</button>' + gnames.map(function (g) { return '<button class="chip f' + (ADG === g ? ' on' : '') + '" data-act="adultGroup" data-arg="' + esc(g) + '">' + esc(g) + ' <small>' + groups[g] + '</small></button>'; }).join('') + '</div>' : '');
-    if (!list.length) return head + bar + '<div class="empty glass"><h2>Nada con ese filtro</h2><p class="muted">Prueba otra palabra o quita los filtros.</p><div class="btns" style="justify-content:center"><button class="btn f" data-act="adultClear">Quitar filtros</button></div></div>';
-    return head + bar + (live.length ? '<h3 style="margin:8px 0">Canales <small class="muted">' + live.length + '</small></h3>' + grid(live, 'ch', 'adult-live') : '') +
-      (vod.length ? '<h3 style="margin:18px 0 8px">Películas y series <small class="muted">' + vod.length + '</small></h3>' + grid(vod, 'poster', 'adult-vod') : '');
+    head += secBox('adult', 'adultos');
+    if (!list.length) return head + '<div id="secBody">' + bar + '<div class="empty glass"><h2>Nada con ese filtro</h2><p class="muted">Prueba otra palabra o quita los filtros.</p><div class="btns" style="justify-content:center"><button class="btn f" data-act="adultClear">Quitar filtros</button></div></div></div>';
+    return head + '<div id="secBody">' + bar + (live.length ? '<h3 style="margin:8px 0">Canales <small class="muted">' + live.length + '</small></h3>' + grid(live, 'ch', 'adult-live') : '') +
+      (vod.length ? '<h3 style="margin:18px 0 8px">Películas y series <small class="muted">' + vod.length + '</small></h3>' + grid(vod, 'poster', 'adult-vod') : '') + '</div>';
   };
   var ADQ = '', ADT = 'all', ADG = '', ADS = '';
   VIEWS.adult.after = function () {
-    var q = document.getElementById('adultQ'); if (!q) return;
-    q.addEventListener('input', function () { clearTimeout(q.t); q.t = setTimeout(function () { ADQ = q.value; limits['adult-live'] = limits['adult-vod'] = 60; MV.rerender(); var n = document.getElementById('adultQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); });
-    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { MV._typedAt = Date.now(); q.blur(); } });
+    if (SECQ.adult != null && SECQ.adult !== ADQ) SECQ.adult = ADQ;
   };
   VIEWS.docs = function () { return catalogView('docs', 'Documentales', S.items.filter(function (i) { return i.doc && i.type !== 'live'; })); };
 
   // ---------- Ficha ----------
+  var SEASEL = {};
   VIEWS.detail = function (key) {
     var it = S.byKey[key] || MV.reg[key];
     if (!it) return top('Ficha') + '<p class="muted">Este contenido ya no está en tus listas.</p>';
@@ -2109,7 +2194,9 @@
       src.textContent = 'FICHA: ' + m.source;
       // Con los géneros de la ficha, las relacionadas salen más precisas
       var rb = document.getElementById('related'); if (rb) rb.innerHTML = relatedHtml(it);
-      document.getElementById('mtitle').textContent = m.title || it.name;
+      // Si TMDB solo tiene el título en chino, japonés, coreano… se deja el que ya se ve (en español o inglés)
+      var nl = /[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+      document.getElementById('mtitle').textContent = m.title && !(nl.test(m.title) && !nl.test(it.name || '')) ? m.title : it.name;
       if (m.overview) setPlot(m.overview);
       var facts = [m.year, m.runtime, m.rating ? '★ ' + m.rating : ''].concat(m.genres || []).filter(Boolean);
       document.getElementById('facts').innerHTML = facts.map(function (f) { return '<span class="pill">' + esc(f) + '</span>'; }).join('');
@@ -2157,6 +2244,8 @@
         // Temporada inicial: la del último episodio que viste, si no la primera
         var cur = keys[0], last = 0;
         eps.forEach(function (e) { var pr = MV.progressOf(it.key + '#' + e.season + 'x' + e.ep); if (pr && (pr.ts || 0) >= last) { last = pr.ts || 1; cur = String(e.season); } });
+        // La temporada que elegiste se mantiene aunque la ficha se vuelva a dibujar (antes saltaba sola a la 1)
+        if (SEASEL[it.key] && keys.indexOf(SEASEL[it.key]) >= 0) cur = SEASEL[it.key];
         var tm = {}, absInfo = null, absTried = false, allInfo = null, allTried = false;
         // Anime: cada parte (cour) suele venir como "temporada 1" de otra ficha, y TMDB la numera distinto.
         // Ahí la descripción se busca por fecha de emisión; si no se puede, se usa la de la propia fuente (nunca la de otro capítulo).
@@ -2230,7 +2319,7 @@
             if (d) { if (cur === want && document.getElementById('eps') === box) { var f = document.activeElement, inBox = box.contains(f), idx = inBox ? [].indexOf.call(box.querySelectorAll('.f'), f) : -1; render(); if (idx >= 0) { var nf = box.querySelectorAll('.f')[idx]; if (nf) nf.focus({ preventScroll: true }); } } } });
         }
         MV._epsRender = function () { fetchSeason(); };
-        MV._epsSeason = function (k) { cur = String(k); render(true); fetchSeason(); };
+        MV._epsSeason = function (k) { cur = String(k); SEASEL[it.key] = cur; render(true); fetchSeason(); };
         render();
         fetchSeason();
         MV.focusFirst(document.querySelector('.main'));
@@ -2248,32 +2337,80 @@
     else kb.classList.add('fold');
   });
   // ---------- Versión nativa (Android TV / celular): se le pasan listas, perfiles y control parental ----------
+  function natW(x) {
+    var pn = '';
+    try { if (x.parent && MV.resolve) { var pr = MV.resolve(x.parent); pn = (pr && pr.name) || ''; } } catch (e) {}
+    return { key: x.key || '', type: x.type || '', name: x.name || '', poster: x.poster || x.logo || '', url: x.url || '', ep: x.ep || '', pname: pn, pos: x.pos || 0, dur: x.dur || 0, ts: x.ts || 0, device: x.device || '' };
+  }
+  /** Lo que se vio en la versión de TV queda también en el Historial y Continuar viendo del celular */
+  MV.natRecordPlay = function (o) {
+    try {
+      var it = (S.items || []).filter(function (i) { return i.url && i.url === o.url; })[0];
+      if (!it && MV.resolve && o.key) it = MV.resolve(o.key);
+      if (!it) return;
+      MV.recordPlay(it, { position: o.pos || 0, duration: o.dur || 0, live: false });
+    } catch (e) {}
+  };
   function natPayload() {
+    var P = S.prefs || {};   // las preferencias pueden cambiar después de arrancar (antes se mandaba la clave de TMDB vacía)
     var ls = (S.lists || []).filter(function (l) { return MV.listOn(l); }).map(function (l) { return { id: l.id, name: l.name, type: l.type || 'm3u', url: l.url || '', host: l.host || '', user: l.user || '', pass: l.pass || '', epg: l.epg || '', ua: l.ua || '' }; });
-    return { lists: ls, tmdb: P.tmdbKey || '', pid: S.pid || '', kidsGroups: P.kidsGroups || [], adultPin: (P.adult && P.adult.pin) || '',
+    return { lists: ls, tmdb: P.tmdbKey || '', ytKey: P.ytKey || '', streamKeys: P.streamKeys || {}, streamFavs: MV.load('streamFavs', { twitch: [], kick: [] }),
+      favs: (function () { try { var f = MV.pdata().favs || {}; return Object.keys(f).map(function (k) { return f[k]; }).filter(function (x) { return x && !x.del && (x.type === 'movie' || x.type === 'series'); }).slice(0, 400).map(function (x) { return { key: x.key, name: x.name || '', type: x.type, year: String(x.year || '') }; }); } catch (e) { return []; } })(),
+      games: (MV.load('roms', []) || []).slice(0, 3000).map(function (r) { var s = romSystem(r);
+        var n = ((MV.coverName && MV.coverName(r)) || String(r.name || '').replace(/\.[^.]+$/, '')).replace(/[&*\/:`<>?\\|"]/g, '_');
+        return { path: r.path, name: (MV.romTitle && MV.romTitle(r)) || (MV.cleanRomName && MV.cleanRomName(r.name)) || String(r.name || '').replace(/\.[a-z0-9]{1,5}$/i, ''), sys: s ? s.name : 'Otros', color: s ? s.color : '#6B7280',
+          thumb: s && s.thumbs ? 'https://thumbnails.libretro.com/' + encodeURIComponent(s.thumbs) + '/Named_Boxarts/' + encodeURIComponent(n) + '.png' : '',
+          // Lo que la versión de TV necesita para abrirlo sola (los casos especiales siguen pasando por aquí)
+          nat: natGameSimple(r, s) ? { core: s.core, src: s.src || '', sys: s.id, exts: s.exts, shader: P.shader || 'default' } : undefined }; }),
+      recentGames: (MV.load('recentGames', []) || []).slice(0, 20).map(function (r) { return r.path; }),
+      gameSys: (function () { try { return D.SYSTEMS.filter(function (s) { return s.core && !s.extern && !s.ra && !s.port; }).map(function (s) { return { id: s.id, name: s.name, eng: gameEngine(s) }; }); } catch (e) { return []; } })(),
+      pspEngine: P.pspEngine || '',
+      // Historial y Continuar viendo del celular (mismo perfil) para la versión de TV
+      hist: (function () { try { return (MV.pdata().history || []).slice(0, 80).map(natW); } catch (e) { return []; } })(),
+      prog: (function () { try { var pr = MV.pdata().progress || {}; return Object.keys(pr).map(function (k) { return pr[k]; }).filter(function (x) { return x && x.dur > 0 && x.url; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 40).map(natW); } catch (e) { return []; } })(),
+      pid: S.pid || '', kidsGroups: P.kidsGroups || [], adultPin: (P.adult && P.adult.pin) || '',
       accent: (getComputedStyle(document.documentElement).getPropertyValue('--accent') || '').trim(), base: (getComputedStyle(document.documentElement).getPropertyValue('--base') || '').trim(),
       profiles: (S.profiles || []).map(function (p) { return { id: p.id, name: p.name, kids: !!p.kids, pin: p.pin || '', avatar: MV.avatarOf ? MV.avatarOf(p.avatar) : (p.avatar || '') }; }) };
   }
   // Listas que solo la app sabe leer (portales MAC, Stremio, plugins…): se pasan ya armadas
   function natImport(ls) {
     if (!A || !A.natImport) return;
-    var NATIVE_T = { m3u: 1, url: 1, file: 1, xtream: 1, '': 1 };
-    ls.filter(function (l) { return !NATIVE_T[l.type]; }).forEach(function (l) {
-      var its = (S.items || []).filter(function (i) { return i.list === l.id && i.type !== 'book'; }).map(function (i, n) {
+    var NATIVE_T = { m3u: 1, url: 1, file: 1, xtream: 1, stremio: 1, '': 1 };   // los addons de Stremio los lee la versión de TV directo
+    ls.filter(function (l) { return !NATIVE_T[l.type]; }).forEach(function (l) { natImportItems(l, (S.items || []).filter(function (i) { return i.list === l.id; })); });
+  }
+  function natGameSimple(r, s) {
+    try {
+      if (!s || s.extern || s.geolith || s.port || /^(gdrive|content):/.test(r.path || '') || /^(tar|gz)$/i.test(r.ext || '')) return false;
+      if (s.id === 'neogeo' || s.id === 'arcade') return false;
+      if (s.id === 'psp' && MV.pspEngine && MV.pspEngine() === 'ppsspp') return false;
+      if (gameEngine(s) === 'retroarch') return false;
+      return !!s.core;
+    } catch (e) { return false; }
+  }
+  function natImportItems(l, items) {
+      var its = (items || []).filter(function (i) { return i.type !== 'book'; }).map(function (i, n) {
         return { key: i.key, type: i.type, name: i.name, group: i.group, poster: i.poster || '', logo: i.logo || '', url: i.url || '', tvg: i.tvg || '', stk: i.stk || undefined, ord: n,
-          episodes: i.type === 'series' ? (i.episodes || []).map(function (e) { return { season: e.season, ep: e.ep, title: e.title, url: e.url || '', stk: e.stk || undefined }; }) : undefined };
+          episodes: i.type === 'series' ? (i.episodes || []).map(function (e) { return { season: e.season, ep: e.ep, title: e.title, url: e.url || '', stk: e.stk || undefined }; }) : undefined,
+          st: i.st ? { id: i.st.id, type: i.st.type, ty: i.st.ty || '' } : undefined, base: i.st && l.url ? String(l.url).replace(/\/manifest\.json.*$/, '') : undefined };
       });
       if (!its.length) return;   // la app todavía no la ha cargado: se pasa la próxima vez
       for (var k = 0; k < its.length; k += 1500) A.natImport(l.id, JSON.stringify(its.slice(k, k + 1500)), k === 0, k + 1500 >= its.length);
-    });
   }
+  // Con la versión de TV abierta la app no arma su catálogo: igual lee las listas que solo ella sabe leer y se las pasa (cada 6 horas)
+  setTimeout(function natOthers() {
+    if (!A || !A.natImport || !A.hasNative || !A.hasNative() || !MV.natLoadOthers || !S.lists) return;
+    if (Date.now() - MV.load('natOthersAt', 0) < 6 * 3600e3) return;
+    MV.natLoadOthers(natImportItems).then(function () { MV.save('natOthersAt', Date.now()); });
+  }, 12000);
   // La versión nativa pide abrir una sección (Música, Lectura, Juegos…) con el mismo perfil
   MV.natGo = function (act, arg, pid) {
     (function w(n) {
       if (!(MV.ACT && S && S.profiles)) { if (n < 60) setTimeout(function () { w(n + 1); }, 300); return; }
       try {
+        // Cambiar de perfil lleva al Inicio, y el Inicio devolvía a la nativa: por eso Juegos «se salía»
+        MV._natGoing = true; clearTimeout(MV._natGoT);
         if (pid && S.pid !== pid && MV.ACT.pickProfile) MV.ACT.pickProfile(pid);
-        setTimeout(function () { var f = MV.ACT[act]; if (f) f(arg || ''); }, 350);
+        setTimeout(function () { var f = MV.ACT[act]; if (f) f(arg || ''); MV._natGoT = setTimeout(function () { MV._natGoing = false; }, 1500); }, 350);
       } catch (e) {}
     })(0);
   };
@@ -2286,6 +2423,7 @@
   }
   if (MV.on) { MV.on('acct', function () { setTimeout(natSync, 1500); }); MV.on('profile', natSync); MV.on('catalog', MV.debounce(function () { natSync(); var day = MV.load('natImpAt', 0); if (Date.now() - day > 12 * 3600e3 && S.items && S.items.length) { MV.save('natImpAt', Date.now()); natImport(natPayload().lists); } }, 8000)); }
   setTimeout(natSync, 6000);
+  MV.natSyncNow = function () { natLast = ''; natSync(); };   // la versión nativa lo pide al abrir
   MV.tvKbd = function (t, f) { return tvKbd(t, f); };
   function tvKbd(target, first) {
     var rows = ['1234567890', 'qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
@@ -2484,13 +2622,14 @@
       for (pi = 0; pi < pool.length; pi++) { r = pool[pi]; if (!vis[r.it.key]) continue; sc = scoreRow(r, q, qw); if (sc > 0) { scored.push({ it: r.it, sc: sc }); hits.push(r); } }
     }
     SRCH = { q: q, ref: idx, vis: vis, rows: hits };
+    SHOWN = {}; scored.forEach(function (x) { SHOWN[x.it.key] = 1; });
     scored.sort(function (a, b) { return b.sc - a.sc; });
     searchSug(q, scored);
     var roms = MV.isKids() ? [] : (MV.load('roms', []) || []).filter(isGame).filter(function (r) { var n = MV.norm(r.name); return qw.every(function (w) { return n.indexOf(w) >= 0 || n.split(' ').some(function (x) { return near(w, x); }); }); }).slice(0, 30);
     var counts = {}; STYPES.forEach(function (t) { counts[t[0]] = t[0] === 'games' ? roms.length : t[0] === 'all' ? scored.length + roms.length : scored.filter(function (x) { return typeOk(x.it, t[0]); }).length; });
     if (searchType !== 'all' && !counts[searchType]) searchType = 'all';
     tbox.innerHTML = STYPES.filter(function (t) { return t[0] === 'all' || counts[t[0]]; }).map(function (t) { return '<button class="chip f' + (searchType === t[0] ? ' on' : '') + '" data-act="stype" data-arg="' + t[0] + '">' + t[1] + ' <small>' + counts[t[0]] + '</small></button>'; }).join('');
-    if (!scored.length && !roms.length) { box.innerHTML = '<div id="actorRes"></div><div class="empty glass"><h2>Sin resultados para “' + esc(query) + '”</h2><p class="muted">Revisa la escritura o prueba con menos palabras.' + (P.tmdbKey ? ' También puedes buscarlo en Descubrir.' : '') + '</p></div>'; return; }
+    if (!scored.length && !roms.length) { setTimeout(function () { addonFind(query); }, 0); box.innerHTML = '<div id="actorRes"></div><div id="addonRes"></div><div class="empty glass"><h2>Sin resultados para “' + esc(query) + '”</h2><p class="muted">Revisa la escritura o prueba con menos palabras.' + (P.tmdbKey ? ' También puedes buscarlo en Descubrir.' : '') + '</p></div>'; return; }
     var html = '';
     if (searchType === 'all') {
       var best = scored.filter(function (x) { return x.sc >= 700; }).slice(0, 12).map(function (x) { return x.it; });
@@ -2507,8 +2646,32 @@
       var items = scored.filter(function (x) { return typeOk(x.it, searchType); }).map(function (x) { return x.it; });
       html = grid(items, searchType === 'live' ? 'ch' : 'poster', 'search');
     }
-    box.innerHTML = '<div id="actorRes"></div>' + html;
-    fillActor();
+    box.innerHTML = '<div id="actorRes"></div><div id="addonRes"></div>' + html;
+    fillActor(); addonFind(query);
+  }
+  // ---------- Buscar también en tus addons (lo que no está en los catálogos ya leídos) ----------
+  var ADDQ = {}, addonTimer = null, addonQ = '', SHOWN = {};
+  function addonFind(q0) {
+    if (MV.isKids() || !MV.stSearchAll || !(S.lists || []).some(function (l) { return l.type === 'stremio'; })) return;
+    var k = MV.norm(q0); if (k.length < 3) return;
+    addonQ = k; fillAddon();
+    clearTimeout(addonTimer);
+    addonTimer = setTimeout(function () {
+      if (ADDQ[k]) return fillAddon();
+      ADDQ[k] = { loading: true }; fillAddon();
+      MV.stSearchAll(q0).then(function (items) {
+        ADDQ[k] = { items: items };
+      }, function () { ADDQ[k] = { items: [] }; }).then(fillAddon);
+    }, 500);
+  }
+  function fillAddon() {
+    var el = document.getElementById('addonRes'), r = ADDQ[addonQ];
+    if (!el || MV.norm(query) !== addonQ) return;
+    if (!r || r.loading) { el.innerHTML = '<p class="muted" style="margin:6px 2px">Buscando también en tus addons…</p>'; return; }
+    // Solo lo que no salió ya arriba (aunque esté en tus listas escondido como repetido)
+    var all = (r.items || []).filter(function (it) { return !SHOWN[it.key]; });
+    var items = all.slice(0, 40).map(function (it) { var b = S.byKey[it.key]; if (!b) reg(it); return b || it; });
+    el.innerHTML = items.length ? row('En tus addons', items, 'poster', all.length + '') : '';
   }
   // ---------- Búsqueda inteligente: actores y directores (TMDB) y cartelera ----------
   var smart = '', SMART = {}, PERSON = {}, personQ = '';
@@ -4250,6 +4413,105 @@
       }).catch(function (e) { if (e.message !== 'cancel') MV.toast(e.message === 'nopicker' ? 'Este equipo no tiene selector de archivos. Pega el texto.' : e.message); });
     },
     nav: function (a) { stack = []; MV.go(a, null, { replace: true }); },
+    // Desde Juegos de la versión de TV: abre ese juego directo en su emulador
+    // Juego con preparación especial abierto desde la versión de TV sin mostrar esta versión (solo aparece si hace falta elegir algo)
+    natRomBg: function (path) {
+      var r = (MV.load('roms', []) || []).filter(function (x) { return x.path === path; })[0]; if (!r) return;
+      MV._natBack = Date.now(); playRom(r);
+      var n = 0; (function chk() { if (++n > 10) return; setTimeout(function () { if (MV.modalOpen && MV.modalOpen() && A && A.natShowWeb) A.natShowWeb(); else chk(); }, 600); })();
+    },
+    natBios: function () { ACT.importBios(); },
+    // ---------- Lo que antes pedía ventanas de esta versión, ahora con datos que manda la versión de TV ----------
+    natParentPin: function (h) { P.parentPin = h; MV.savePrefs(); MV.toast('PIN guardado'); ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); },
+    natKidsGroups: function (j) { try { P.kidsGroups = JSON.parse(j); MV._catVer = (MV._catVer || 0) + 1; MV.savePrefs(); MV.toast('Categorías infantiles guardadas'); } catch (e) {} ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); },
+    natAdultCreate: function (j) {
+      try { var o = JSON.parse(j); if (!o.user || String(o.pass || '').length < 8 || !/^\d{4}$/.test(o.pin || '')) { MV.toast('Usuario, contraseña de 8 o más y PIN de 4 dígitos'); return; }
+        Promise.all([MV.sha256(o.pass), MV.sha256(o.pin)]).then(function (h) { P.adult = { user: o.user, pass: h[0], pin: h[1] }; MV.savePrefs(); MV.toast('Usuario +18 creado'); ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); });
+      } catch (e) {}
+    },
+    natAdultDel: function (pass) { MV.sha256(pass || '').then(function (h) { if (!P.adult || h !== P.adult.pass) { MV.toast('Contraseña incorrecta'); return; } P.adult = null; S.adultUntil = 0; MV.savePrefs(); MV.toast('Usuario +18 eliminado'); ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }); },
+    natDeviceName: function (v) { v = String(v || '').trim(); if (v) { P.deviceName = v.slice(0, 40); MV.savePrefs(); } ACT.natSettings(); },
+    natLogout: function () { MV.acct.signOut().then(function () { S.pid = null; MV.save('pid', null); ACT.natSettings(); if (A.natReply) A.natReply('login', JSON.stringify({ out: 1 })); }); },
+    natLogin: function () {
+      MV.acct.startCode(function (c) { if (A.natReply) A.natReply('login', JSON.stringify({ code: c.code, url: c.url })); })
+        .then(function () { if (A.natReply) A.natReply('login', JSON.stringify({ done: 1 })); MV.acct.waitUserData().then(function () { continueBoot(); setTimeout(function () { ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }, 1500); }); })
+        .catch(function (e) { if (A.natReply) A.natReply('login', JSON.stringify({ err: (e && e.message) || 'No se pudo iniciar sesión' })); });
+    },
+    natLoginStop: function () { MV.acct.stopCode && MV.acct.stopCode(); },
+    natRootAdd: function (uri) { if (P.romRoots.indexOf(uri) < 0) P.romRoots.push(uri); MV.savePrefs(); ACT.natRoots(); },
+    natMusic: function () {
+      // La música de la tienda se lee de la nube al iniciar sesión: mientras llega se avisa «cargando» y la TV vuelve a preguntar
+      var ac = MV.acct || {}, logged = !!(ac.user && ac.user()), st = ac.partReady && ac.partReady('musica'), den = ac.partsDenied && ac.partsDenied();
+      var store = MV.natMusicData ? MV.natMusicData() : [];
+      var why = store.length ? '' : (!logged ? 'Inicia sesión con tu cuenta (Ajustes › Cuenta) para ver la música de MiVibra Music Store.' : den ? 'Tu cuenta no tiene permiso para leer la música. Revisa las reglas de Firestore.' : '');
+      if (A.natReply) A.natReply('music', JSON.stringify({ loading: !store.length && logged && !st && !den, why: why, store: store, local: (MUSIC.local || MV.load('musicCache', []) || []).slice(0, 3000).map(function (t) { return { t: t.title, s: t.sub || '', u: t.url }; }), scanning: !!MUSIC.scanning })); },
+    natMusicScan: function () { scanMusic(); var n = 0; (function c() { if (++n > 30) return; setTimeout(function () { ACT.natMusic(); if (MUSIC.scanning) c(); }, 2000); })(); },
+    natSong: function (id) { (MV.natSongSrc ? MV.natSongSrc(id) : Promise.reject(new Error('x'))).then(function (u) { A.natReply('song:' + id, JSON.stringify({ u: u })); }, function (e) { A.natReply('song:' + id, JSON.stringify({ err: e.message || 'No se pudo abrir' })); }); },
+    // ---------- Ajustes completos para la versión de TV: la app describe cada opción y la versión de TV la dibuja ----------
+    natSettings: function () {
+      var u = MV.acct && MV.acct.user ? MV.acct.user() : null, admin = MV.acct && MV.acct.isAdmin && MV.acct.isAdmin(), edit = !MV.acct || !MV.acct.canEdit || MV.acct.canEdit();
+      var langs = [['es', 'Español'], ['en', 'Inglés'], ['pt', 'Portugués'], ['ja', 'Japonés'], ['ko', 'Coreano']];
+      var chips = function (label, key, opts, val) { return { t: 'chips', label: label, value: String(val == null ? '' : val), opts: opts.map(function (o) { return { v: String(o[0]), l: o[1], act: 'pref', arg: key + ':' + o[0] }; }) }; };
+      var sec = [];
+      sec.push({ title: 'Perfiles', rows: [{ t: 'profiles', list: (S.profiles || []).map(function (p) { return { id: p.id, name: p.name, kids: !!p.kids, pin: !!p.pin, avatar: MV.avatarOf(p.avatar) }; }), avatars: D.DEFAULT_AVATARS }] });
+      sec.push({ title: 'Tema', rows: [{ t: 'chips', label: 'Colores de la app', value: P.theme || 'gris', opts: D.THEMES.map(function (t) { return { v: t.id, l: t.name, act: 'theme', arg: t.id, a: t.a, b: t.b }; }) }] });
+      sec.push({ title: 'Reproductor', rows: [chips('Reproducir con', 'extPlayer', [['', 'MiVibra TV'], ['ext', 'Reproductor externo']], P.extPlayer || ''), chips('Audio preferido', 'audioLang', langs, P.audioLang), chips('Subtítulos', 'subLang', [['', 'Desactivados']].concat(langs), P.subLang || ''), chips('Formato de canales Xtream', 'xtFormat', [['m3u8', 'HLS (m3u8)'], ['ts', 'MPEG-TS (ts)']], P.xtFormat || 'm3u8')] });
+      var a = P.adult;
+      sec.push({ title: 'Control parental', rows: [
+        chips('Tiempo diario para perfiles infantiles', 'kidsLimit', [[30, '30 min'], [60, '60 min'], [90, '90 min'], [120, '120 min'], [0, 'Sin límite']], +P.kidsLimit),
+        { t: 'parentpin', label: 'PIN parental: ' + (P.parentPin ? 'creado' : 'sin crear') },
+        { t: 'kidsgroups', label: 'Categorías infantiles', value: P.kidsGroups || [] },
+        { t: 'adult', label: a ? 'Usuario +18: ' + a.user : 'Usuario +18: sin crear', has: a ? 1 : 0 }] });
+      if (edit) sec.push({ title: 'Claves de servicios', rows: [
+        { t: 'field', label: 'YouTube (API Key de Google)', key: 'ytKey', value: P.ytKey || '' },
+        { t: 'field', label: 'Twitch · Client ID', key: 'sk:twitchId', value: (P.streamKeys || {}).twitchId || '' }, { t: 'field', label: 'Twitch · Client Secret', key: 'sk:twitchSecret', value: (P.streamKeys || {}).twitchSecret || '', secret: 1 },
+        { t: 'field', label: 'Kick · Client ID', key: 'sk:kickId', value: (P.streamKeys || {}).kickId || '' }, { t: 'field', label: 'Kick · Client Secret', key: 'sk:kickSecret', value: (P.streamKeys || {}).kickSecret || '', secret: 1 }] });
+      sec.push({ title: 'Cuenta', rows: [{ t: 'account', label: u ? (u.email || '') + (admin ? ' · Superadministrador' : ' · Usuario') : 'Sin iniciar sesión', in: u ? 1 : 0 },
+        { t: 'devname', label: 'Nombre de este dispositivo', value: P.deviceName || '' }] });
+      if (A.natReply) A.natReply('settings', JSON.stringify(sec));
+    },
+    natDo: function (j) { try { var o = JSON.parse(j); var f = ACT[o.act]; if (f) f(o.arg == null ? '' : o.arg); } catch (e) {} setTimeout(function () { ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }, 400); },
+    natGoSet: function (tab) { MV.go('settings', tab); },
+    natSetKey: function (j) {
+      try { var o = JSON.parse(j), k = o.key, v = String(o.value || '').trim();
+        if (k.indexOf('sk:') === 0) { P.streamKeys = P.streamKeys || {}; P.streamKeys[k.slice(3)] = v; if (MV.streamReset) MV.streamReset(); } else P[k] = v;
+        MV.savePrefs(); if (MV.acct && MV.acct.isAdmin && MV.acct.isAdmin() && MV.acct.publishConfig) MV.acct.publishConfig(); MV.toast('Clave guardada');
+      } catch (e) {}
+      setTimeout(function () { ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }, 300);
+    },
+    natProfileSave: function (j) {
+      try { var o = JSON.parse(j), p = S.profiles.find(function (x) { return x.id === o.id; });
+        if (!p) { p = { id: 'p' + Date.now().toString(36) }; S.profiles.push(p); }
+        p.name = String(o.name || '').trim() || 'Perfil'; if (o.avatar) p.avatar = o.avatar; p.kids = !!o.kids; if (o.pin != null) p.pin = o.pin; p.updatedAt = Date.now();
+        MV.saveProfiles(); MV.toast('Perfil guardado');
+      } catch (e) {}
+      setTimeout(function () { ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }, 300);
+    },
+    natProfileDel: function (id) {
+      S.profiles = S.profiles.filter(function (x) { return x.id !== id; }); MV.saveProfiles(); try { localStorage.removeItem('mv:pdata:' + id); } catch (e) {}
+      if (S.pid === id) { S.pid = null; MV.save('pid', null); }
+      setTimeout(function () { ACT.natSettings(); if (MV.natSyncNow) MV.natSyncNow(); }, 300);
+    },
+    // Código QR para el celular (mando o enviar juegos), carpetas de juegos y descargar desde enlace, pedidos por la versión de TV
+    natQr: function (kind) {
+      var out = { msg: '' };
+      try {
+        var r = JSON.parse(A.remoteStart()), link = '';
+        if ((!r.ok || !r.url) && !kind && MV.cloudRemote && MV.cloudRemote.ok()) { MV.cloudRemote.start(); link = MV.cloudRemote.link(); out.url = 'por internet'; }
+        else if (r.ok && r.url) { link = MV.remoteLink(r, kind || ''); out.url = (r.url + (kind || '')).replace(/^http:\/\//, '').replace(/\/$/, ''); out.key = r.key || ''; }
+        else out.msg = 'Conecta este equipo a una red Wi-Fi para usar el celular.';
+        if (link) { var q = window.qrcode(0, 'M'); q.addData(link); q.make(); out.svg = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+      } catch (e) { out.msg = e.message || 'No se pudo preparar el código'; }
+      if (A.natReply) A.natReply('qr:' + (kind || 'pad'), JSON.stringify(out));
+    },
+    natRoots: function () { if (A.natReply) A.natReply('roots', JSON.stringify({ roots: JSON.parse(A.storageRoots()), sel: P.romRoots })); },
+    natRootToggle: function (p) { var i = P.romRoots.indexOf(p); if (i >= 0) P.romRoots.splice(i, 1); else P.romRoots.push(p); MV.savePrefs(); ACT.natRoots(); },
+    natDl: function (j) { try { var o = JSON.parse(j); if (!/^https?:\/\//i.test(o.url)) { MV.toast('El enlace debe empezar con http:// o https://'); return; } downloadGame(o.url, o.name || '', o.unzip !== false); } catch (e) {} },
+    natEngine: function (a) { var i = a.indexOf(':'); MV.setGameEngine(a.slice(0, i), a.slice(i + 1)); if (MV.natSyncNow) MV.natSyncNow(); },
+    natPsp: function (e) { MV.setPspEngine(e); if (MV.natSyncNow) MV.natSyncNow(); },
+    natRom: function (path) { var r = (MV.load('roms', []) || []).filter(function (x) { return x.path === path; })[0]; if (r) { MV._natBack = Date.now(); playRom(r); } else MV.go('games'); },
+    // Desde la versión de TV: busca juegos en memoria, USB y discos y le pasa la lista nueva
+    natScan: function () { if (ACT.scanRoms) ACT.scanRoms(); var n = 0; (function c() { if (++n > 24) return; setTimeout(function () { if (MV.natSyncNow) MV.natSyncNow(); c(); }, 5000); })(); },
     /** Botón del perfil arriba: Ajustes, cambiar de perfil y cuenta. */
     profMenu: function () {
       var p = MV.profile() || {}, u = MV.acct && MV.acct.user ? MV.acct.user() : null;
@@ -5302,7 +5564,8 @@
   ACT.adultType = function (t) { ADT = t; ADG = ''; limits['adult-live'] = limits['adult-vod'] = 60; MV.rerender(); };
   ACT.adultGroup = function (g) { ADG = g || ''; limits['adult-live'] = limits['adult-vod'] = 60; MV.rerender(); };
   ACT.adultSort = function (v) { ADS = v || ''; MV.rerender(); };
-  ACT.adultClear = function () { ADQ = ''; ADT = 'all'; ADG = ''; ADS = ''; MV.rerender(); };
+  ACT.liveOk = function () { P.liveOk = !P.liveOk; MV.savePrefs(); if (!P.liveOk && MV.liveCheckStop) MV.liveCheckStop(); MV.rerender(); };
+  ACT.adultClear = function () { ADQ = ''; SECQ.adult = ''; ADT = 'all'; ADG = ''; ADS = ''; MV.rerender(); };
   Object.assign(ACT, UL_ACTS, HW_ACT);
   MV.ACT = ACT;
   // Búsqueda por voz con el botón del control: en Juegos busca juegos, en lo demás busca películas, series y canales
@@ -7116,7 +7379,10 @@
   });
   var acctRedraw = null;
   MV.onStorageChanged = function () { if (view.name === 'games') { MV.toast('Unidad conectada: buscando juegos…'); ACT.scanRoms(); } };
-  MV.onResume = function () { if (view.name === 'games') MV.rerender(); if (view.name === 'home') setTimeout(heroPreview, 500); };
+  MV.onResume = function () {
+    // Juego abierto desde la versión de TV: al salir del juego se vuelve allá (no a esta versión)
+    if (MV._natBack && Date.now() - MV._natBack > 2500 && A && A.backToNative) { MV._natBack = 0; A.backToNative(); return; }
+    if (view.name === 'games') MV.rerender(); if (view.name === 'home') setTimeout(heroPreview, 500); };
   MV.onOpenFile = function (d) {
     fetch(d.path).then(function (r) { return r.text(); }).then(function (txt) {
       if (!/#EXTINF/i.test(txt.slice(0, 20000)) && (MV.parseMacList(txt).length || (MV.parseUrlList(txt) || []).length)) { MV.go('settings'); setTimeout(function () { multiWith(txt); }, 300); return 'multi'; }
