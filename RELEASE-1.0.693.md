@@ -117,13 +117,13 @@ permiso para reutilizar su código.
 ## Checksums SHA-256
 
 ```text
-fe1aa204cf26f44351495c7537a8726862185e59946e8d896d167bcd1fded52e  MiVibraTV-Linux-1.0.693-x86_64.AppImage
-7061ab9d3c2bf8516ef21da36c48db621a38829370544e34c86f20f9145555b2  MiVibraTV-Linux-1.0.693-amd64.deb
-393f117d90c44a49fb1b67418f9ff0e5aa666e3063f26041342b6e4836188d6b  MiVibraTV-Linux-1.0.693-x86_64.rpm
-807e0b78d27f631750f86de09c85bcbfb95c11fa40b22b416cf2ce4847855e8a  MiVibraTV-Linux-1.0.693-x64.pacman
-598b773d18e42d0798eae846c25830ed8cdb4ca7d16490d4319c0c105ad22e7c  MiVibraTV-Linux-1.0.693-x86_64.flatpak
-67e9f6135dad80ec5e596df407ecba301db22e6445505ae617145f8251463393  MiVibraTV-Linux-1.0.693-codigo-fuente.tar.gz
-b1c6e447ab8dfdfcfc96b5c2b98fd82c6582a468856c73e0636b10b64854f8ae  MiVibraTV-Linux-1.0.693-codigo-fuente.zip
+6716275a352cbf2573ce33dba9568c8486a4a50f5a519690f696e192026e6d41  MiVibraTV-Linux-1.0.693-x86_64.AppImage
+62aca069ba61da2299c74e3f6e0929d67835ba64b73749f4fd195843a7a908a5  MiVibraTV-Linux-1.0.693-amd64.deb
+9fac1d8ae788c9eac4695b16a3e5c5ccb65f8a5ca3934a11b3ceecd5b34eab7f  MiVibraTV-Linux-1.0.693-x86_64.rpm
+269d92431df3aabc5aa3d5749d79aa891e300e92117eddb42898c6405b8d68f8  MiVibraTV-Linux-1.0.693-x64.pacman
+fea98c7d8972d6022a45229266e6b8bdd156b72b523ef32c64b4cbd390780c98  MiVibraTV-Linux-1.0.693-x86_64.flatpak
+086ceb5540c8ae29604c4948ed5f449340629c541f2ba9575e72a750311c1fbd  MiVibraTV-Linux-1.0.693-codigo-fuente.tar.gz
+8b68b7b2f5ce3137f672909d905f69530bbd6a7e678aacc67a636b1f6de8b4d1  MiVibraTV-Linux-1.0.693-codigo-fuente.zip
 ```
 
 Los checksums de los archivos de código fuente también están en el `SHA256SUMS` del release. Verifica
