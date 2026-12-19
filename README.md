@@ -1,7 +1,7 @@
 # MiVibra TV para Linux (port puro)
 
 Port **no oficial** para Linux de [MiVibra TV](https://github.com/simank19/mivibra-tv), hecho a partir del
-código oficial de escritorio y de la interfaz/recursos oficiales de la versión **1.0.680**.
+código oficial de escritorio y de la interfaz/recursos oficiales de la versión **1.0.693**.
 
 No se añaden listas M3U, recursos, canales, addons ni contenido de terceros: la interfaz y los recursos
 originales se mantienen intactos. Solo se adaptan las rutas y los programas del sistema a Linux, y se
@@ -9,18 +9,18 @@ incorporan optimizaciones técnicas de bajo consumo (patrones de Xuper Desktop y
 
 ## Descargas
 
-Los instaladores están en la release [`linux-1.0.680`](https://github.com/crisdavi2802/mivibra-tv/releases/tag/linux-1.0.680):
+Los instaladores están en la release [`linux-1.0.693`](https://github.com/crisdavi2802/mivibra-tv/releases/tag/linux-1.0.693):
 
-- `MiVibraTV-Linux-1.0.680-x86_64.AppImage` (universal)
-- `MiVibraTV-Linux-1.0.680-amd64.deb` (Debian/Ubuntu)
-- `MiVibraTV-Linux-1.0.680-x86_64.rpm` (Fedora/openSUSE)
-- `MiVibraTV-Linux-1.0.680-x64.pacman` (Arch/Manjaro)
-- `MiVibraTV-Linux-1.0.680-x86_64.flatpak` (aislamiento reforzado)
-- `SHA256SUMS`, `LEEME.txt` y `RELEASE-1.0.680.md`
-- `MiVibraTV-Linux-1.0.680-codigo-fuente.tar.gz` y `.zip` (código completo listo para compilar)
+- `MiVibraTV-Linux-1.0.693-x86_64.AppImage` (universal)
+- `MiVibraTV-Linux-1.0.693-amd64.deb` (Debian/Ubuntu)
+- `MiVibraTV-Linux-1.0.693-x86_64.rpm` (Fedora/openSUSE)
+- `MiVibraTV-Linux-1.0.693-x64.pacman` (Arch/Manjaro)
+- `MiVibraTV-Linux-1.0.693-x86_64.flatpak` (aislamiento reforzado)
+- `SHA256SUMS`, `LEEME.txt` y `RELEASE-1.0.693.md`
+- `MiVibraTV-Linux-1.0.693-codigo-fuente.tar.gz` y `.zip` (código completo listo para compilar)
 
 Este repositorio es un fork de [`simank19/mivibra-tv`](https://github.com/simank19/mivibra-tv). La rama
-`main` conserva el proyecto oficial y esta rama, `linux-1.0.680`, contiene el port para Linux. Los
+`main` conserva el proyecto oficial y esta rama, `linux-1.0.693`, contiene el port para Linux. Los
 cambios y verificaciones están documentados en [`CAMBIOS-INTEGRADOS/README.md`](CAMBIOS-INTEGRADOS/README.md).
 
 El árbol ya incluye `resources/ejs` (EmulatorJS y sus núcleos), así que se puede compilar sin descargas
@@ -28,7 +28,7 @@ adicionales. Instrucciones completas en [`COMPILAR.md`](COMPILAR.md).
 
 ## Qué incluye
 
-- La misma interfaz de MiVibra TV (versión 1.0.680) servida desde `resources/www`.
+- La misma interfaz de MiVibra TV (versión 1.0.693) servida desde `resources/www`.
 - Reproducción HLS (`hls.js`), MPEG-TS en vivo (`mpegts.js`) y archivos MP4/MKV/WebM/AVI con el
   reproductor nativo de Chromium.
 - Reproductor externo opcional: VLC, mpv, Celluloid, Haruna, SMPlayer… con paso de `User-Agent` y `Referer`.
@@ -70,7 +70,7 @@ descargar EmulatorJS. La guía de compilación completa está en [`COMPILAR.md`]
 
 `resources/www/config.js` se versiona con placeholders, igual que el repositorio oficial, para no publicar
 credenciales. Los instaladores del release ya incluyen la configuración oficial extraída de la interfaz
-1.0.680; si compilas desde el código y quieres habilitar el inicio de sesión, rellena ese archivo con la
+1.0.693; si compilas desde el código y quieres habilitar el inicio de sesión, rellena ese archivo con la
 configuración del build oficial.
 
 ## Compilar instaladores
@@ -153,7 +153,7 @@ o audio DTS).
 - **Widevine/DRM**: no se incluye Widevine; los servicios que lo exigen pueden no reproducirse.
 - **AppImage y sandbox**: si tu distribución bloquea user namespaces (por ejemplo, Ubuntu 24.04 con
   AppArmor), ejecuta el AppImage con `--no-sandbox` o usa el paquete `.deb`, que ajusta `chrome-sandbox`.
-- **Firebase/Google**: se usan las claves públicas incluidas en la interfaz oficial 1.0.680.
+- **Firebase/Google**: se usan las claves públicas incluidas en la interfaz oficial 1.0.693.
 
 ## Licencia y atribución
 

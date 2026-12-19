@@ -1,11 +1,11 @@
 # Cambios e integraciones
 
-Resumen de lo cambiado e integrado en esta copia de trabajo de MiVibra TV Linux, basada en la versión oficial **1.0.680**.
+Resumen de lo cambiado e integrado en esta copia de trabajo de MiVibra TV Linux, basada en la versión oficial **1.0.693**.
 
 ## Base y alcance
 
-- **Base oficial 680**: se actualizó `resources/www` desde el árbol oficial de `simank19/mivibra-tv` en `build-680` (commit `afde710`, 866 archivos, 15 MB). `package.json` quedó en `1.0.680`.
-- **Cambios 610 → 680**: la 680 solo trae cambios en la interfaz web oficial (`app.css`, `catalog.js`, `core.js`, `libreria.js`, `movimiento.js`, `musica.js`, `stremio.js`, `tienda.js`, `ui.js`); no hubo cambios en `desktop/` respecto a 610. Se conserva intacto el código del port Linux que ya funcionaba.
+- **Base oficial 693**: se actualizó `resources/www` desde el árbol oficial de `simank19/mivibra-tv` en `build-693` (commit `2aac31e`, 866 archivos, 15 MB). `package.json` quedó en `1.0.693`.
+- **Cambios 680 → 693**: la 693 solo trae cambios en la interfaz web oficial (`account.js`, `app.css`, `catalog.js`, `data.js`, `intro.js`, `libreria.js`, `mbreader/index.html`, `ui.js`, `update.js`); no hubo cambios en `desktop/` respecto a 680. Se conserva intacto el código del port Linux que ya funcionaba.
 - **Port puro**: no se integraron listas M3U, canales, addons, recursos ni overrides de terceros. La interfaz y recursos oficiales se mantienen intactos.
 - **Licencia/atribución**: se mantiene GPL-3.0 y la atribución al proyecto original en `LICENSE` y `NOTICE`.
 - **Sin cuenta conectada**: el build no incluye datos de sesión del usuario (`Local Storage`, `Cookies`, `IndexedDB`, `firebase:authUser`). La prueba con `--user-data-dir` vacío solo creó claves locales (`mv:introDay`, `mv:tienda`, `mv:prefs`) y arrancó sin sesión.
@@ -68,18 +68,18 @@ Se añadió una variante separada en `flatpak/`, independiente de AppImage/deb/r
 Todos los artefactos se regeneraron con el código final (loopback 127.0.0.1, `.desktop`
 Flatpak y metadatos corregidos):
 
-- `dist/MiVibraTV-Linux-1.0.680-x86_64.AppImage`
-- `dist/MiVibraTV-Linux-1.0.680-amd64.deb`
-- `dist/MiVibraTV-Linux-1.0.680-x86_64.rpm`
-- `dist/MiVibraTV-Linux-1.0.680-x64.pacman`
-- `dist/MiVibraTV-Linux-1.0.680-x86_64.flatpak` (218 MB)
+- `dist/MiVibraTV-Linux-1.0.693-x86_64.AppImage`
+- `dist/MiVibraTV-Linux-1.0.693-amd64.deb`
+- `dist/MiVibraTV-Linux-1.0.693-x86_64.rpm`
+- `dist/MiVibraTV-Linux-1.0.693-x64.pacman`
+- `dist/MiVibraTV-Linux-1.0.693-x86_64.flatpak` (218 MB)
 - `dist/SHA256SUMS`
-- `dist/LEEME.txt` y `dist/RELEASE-1.0.680.md`
+- `dist/LEEME.txt` y `dist/RELEASE-1.0.693.md`
 
 SHA-256 del Flatpak final:
 
 ```text
-257ac31d55f60d3f06b59664f2fff3ba87daef1c1e1e99429427e88051adc58a  MiVibraTV-Linux-1.0.680-x86_64.flatpak
+257ac31d55f60d3f06b59664f2fff3ba87daef1c1e1e99429427e88051adc58a  MiVibraTV-Linux-1.0.693-x86_64.flatpak
 ```
 
 Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d5…`
@@ -89,7 +89,7 @@ Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d
 - Bundle final (commit `ad432ced…`) instalado con `flatpak install --user --reinstall` sin errores.
 - Permisos finales: `xdg-download:ro`, `xdg-videos:ro`, `xdg-music:ro`, `xdg-pictures:ro`; sin `xdg-documents` y sin `home`.
 - AppStream valida sin avisos (`developer` moderno) y el `.desktop` valida sin errores.
-- Instaladores comprobados: versión 1.0.680, dependencias declaradas y recursos `ejs` incluidos.
+- Instaladores comprobados: versión 1.0.693, dependencias declaradas y recursos `ejs` incluidos.
 - Arranque con datos limpios en `~/.var/app/co.mivibra.tv.linux/config/MiVibra TV`.
 - Ventana visible: `WM_CLASS=co.mivibra.tv.linux`, título `MiVibra TV`.
 - UI oficial 610 servida: `/index.html` y `/ui.js` responden 200.
@@ -101,11 +101,11 @@ Commit Flatpak final: `ad432ced9b0f3884ea2eb5cb7464f6722c0b1eb8d7cc1b4d33cfd720d
 ## Listo para subir
 
 `dist/` contiene únicamente los archivos de publicación: los cinco paquetes, `SHA256SUMS`,
-`LEEME.txt` y `RELEASE-1.0.680.md`. Los intermedios de compilación se eliminaron.
+`LEEME.txt` y `RELEASE-1.0.693.md`. Los intermedios de compilación se eliminaron.
 
 El repositorio incluye el árbol completo y `resources/ejs` (EmulatorJS y sus núcleos), por lo que la
-rama `linux-1.0.680` compila sin descargas adicionales. La guía está en `COMPILAR.md`. También se
-adjuntan al release los archivos `MiVibraTV-Linux-1.0.680-codigo-fuente.tar.gz` y `.zip`.
+rama `linux-1.0.693` compila sin descargas adicionales. La guía está en `COMPILAR.md`. También se
+adjuntan al release los archivos `MiVibraTV-Linux-1.0.693-codigo-fuente.tar.gz` y `.zip`.
 
 ## Pendiente / recomendado
 

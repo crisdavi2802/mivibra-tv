@@ -196,6 +196,15 @@
     if (MV.adultOk()) mid.push(['adult', 'Adultos', IC.adult]);
     return [all[0]].concat(mid);   // Ajustes ya no va en el menú: está arriba, en el botón del perfil
   }
+  // +18 se vuelve a bloquear al salir de la app (no al abrir el reproductor: ahí la app también queda oculta)
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden || !S.adultUntil) return;
+    setTimeout(function () {
+      if (!document.hidden || MV.playing || !S.adultUntil) return;
+      S.adultUntil = 0;
+      if (MV.viewName && MV.viewName() === 'adult') MV.go('home'); else MV.rerender && MV.rerender();
+    }, 1500);
+  });
   // Al vencerse los 30 minutos, Adultos desaparece del menú (y si estabas ahí, vuelves a Inicio)
   var adultWas = false;
   setInterval(function () {
@@ -380,7 +389,7 @@
   /** Campana de actualización disponible (solo aparece si hay una versión nueva sin instalar). */
   // Siempre visible: con versión nueva tiene un punto rojo y abre el aviso; sin ella, busca actualizaciones al momento
   MV.updBell = function () {
-    if (MV.isKids && MV.isKids()) return '';
+    if ((MV.isKids && MV.isKids()) || MV.autoActualiza) return '';
     var u = MV.pendingUpdate;
     return '<button class="qbtn bell f' + (u ? ' has' : '') + '" data-act="showUpdate" data-fid="q-upd" aria-label="' + (u ? 'Actualización disponible' : 'Buscar actualizaciones') + '" title="' + (u ? 'Actualizar a la versión ' + esc(u.version) : 'Buscar actualizaciones') + '">' + IC.bell + (u ? '<i class="dot"></i>' : '') + '</button>';
   };
@@ -1178,7 +1187,8 @@
         case 'browser': return x(wgTile('', IC.globe, 'Navegador', 'Google, YouTube y más', 'nav', 'browser'));
         case 'books': return x(wgTile('', IC.book, 'Lectura', lb ? 'Leyendo: ' + (lb.name || '') : 'Mangas, cómics y libros', 'nav', 'books'));
         case 'music': return x(musicWidget());
-        case 'support': return x(upd ? wgTile('', IC.download, 'Actualizar', 'Versión ' + upd.version + ' lista', 'showUpdate') :
+        case 'support': if (MV.autoActualiza) return x(wgTile('', IC.gear || IC.refresh, 'Ajustes', 'Listas, perfiles y +18', 'nav', 'settings'));
+          return x(upd ? wgTile('', IC.download, 'Actualizar', 'Versión ' + upd.version + ' lista', 'showUpdate') :
           diag ? wgTile('', IC.refresh, 'Soporte', MV.device && MV.device.desktop ? 'Soporte MiVibra PC' : 'Optimizar el equipo', 'openDiag') : wgTile('', IC.download, 'Soporte', 'Buscar actualizaciones', 'showUpdate'));
         default: return hwTile(t);
       }
@@ -2055,7 +2065,7 @@
     if (!MV.adultOk()) return top('Adultos') + '<div class="empty glass"><h2>Contenido bloqueado</h2><p class="muted">Ábrelo desde Utilidades con el PIN.</p><div class="btns" style="justify-content:center"><button class="btn f" data-act="adultOpen" data-autofocus>Ingresar PIN</button></div></div>';
     var all = adultItems();
     var head = top('Adultos', '<button class="pill f" data-act="adultLock">' + IC.lock.replace('<svg', '<svg width="18" height="18"') + 'Bloquear</button>') +
-      '<p class="muted" style="margin:0 0 12px">Se bloquea solo a los 30 minutos o al tocar Bloquear.</p>';
+      '<p class="muted" style="margin:0 0 12px">Se bloquea solo a los 30 minutos, al salir de la app o al tocar Bloquear.</p>';
     if (!all.length) return head + '<div class="empty glass"><h2>No hay contenido +18 en tus listas</h2></div>';
     // Buscador y filtros propios de esta sección (no aparecen en el buscador general)
     var q = MV.norm(ADQ.trim()), groups = {};
@@ -3452,6 +3462,9 @@
       '<div class="panel glass"><h2>YouTube dentro de la app</h2><p>Con una clave gratuita de la API de YouTube (Google Cloud › APIs y servicios › YouTube Data API v3) puedes buscar y ver videos sin salir de MiVibra TV. El cupo gratis alcanza para unas 100 búsquedas al día entre todos los usuarios; las tendencias casi no gastan cupo.</p>' +
       (MV.acct.canEdit() ? '<label class="field">Clave de la API de YouTube' + (MV.acct.isAdmin() ? ' · se comparte con todos los usuarios' : '') + '<input class="in f" id="ytKey" value="' + esc(P.ytKey || '') + '" autocomplete="off" placeholder="AIza…"></label><div class="btns"><button class="btn f" data-act="saveYtKey">Guardar</button></div>'
         : '<div class="line"><div class="t"><b>' + (P.ytKey ? 'Clave configurada por el administrador' : 'El administrador aún no ha puesto la clave') + '</b></div></div>') + '</div>' +
+      '<div class="panel glass"><h2>Voces de Google para el lector</h2><p>Con una clave de Google Cloud (APIs y servicios › Cloud Text-to-Speech API, activa la API y crea una clave) el lector de libros puede leer con las voces en línea de Google, que suenan casi como una persona (con acento latino). Google regala cada mes 1 millón de caracteres con las voces Neural2 (unos 15 libros) y cobra lo que pase de ahí. Si usas la misma clave de YouTube, activa también esta API en ese proyecto.</p>' +
+      (MV.acct.canEdit() ? '<label class="field">Clave de Google Cloud (Text-to-Speech)' + (MV.acct.isAdmin() ? ' · se comparte con todos los usuarios' : '') + '<input class="in f" id="ttsKey" value="' + esc(P.ttsKey || '') + '" autocomplete="off" placeholder="AIza…"></label><div class="btns"><button class="btn f" data-act="saveTtsKey">Guardar</button></div>'
+        : '<div class="line"><div class="t"><b>' + (P.ttsKey ? 'Clave configurada por el administrador' : 'El administrador aún no ha puesto la clave') + '</b></div></div>') + '</div>' +
       '<div class="panel glass"><h2>Imágenes de los juegos (SteamGridDB)</h2><p>Con una clave gratis de SteamGridDB (crea tu cuenta en steamgriddb.com › Preferencias › API) la sección Juegos muestra fondos grandes y el logo de cada juego, como en las consolas modernas.</p>' +
       (MV.acct.canEdit() ? '<label class="field">Clave de SteamGridDB' + (MV.acct.isAdmin() ? ' · se comparte con todos los usuarios' : '') + '<input class="in f" id="sgdbKey" value="' + esc(P.sgdbKey || '') + '" autocomplete="off"></label><div class="btns"><button class="btn f" data-act="saveSgdbKey">Guardar</button></div>'
         : '<div class="line"><div class="t"><b>' + (P.sgdbKey ? 'Clave configurada por el administrador' : 'El administrador aún no ha puesto la clave') + '</b></div></div>') + '</div>' +
@@ -3465,7 +3478,7 @@
   SETTINGS.about = function () {
     return '<div class="panel glass"><h2>MiVibra TV</h2><p>Versión ' + esc(MV.device.version || '') + ' · ' + esc(MV.device.model || '') + '</p>' +
       '<div class="line"><div class="t"><b>Versión instalada: ' + esc(MV.device.versionCode || '—') + '</b><span>' + (MV.latestVersion ? (MV.latestVersion > (MV.device.versionCode || 0) ? 'Hay una versión nueva: ' + MV.latestVersion : 'Estás al día (última publicada: ' + MV.latestVersion + ')') : 'Toca Buscar para comparar con la última publicada') + '</span></div>' +
-      '<button class="btn f" data-act="checkUpdate">' + IC.refresh + (MV.pendingUpdate ? 'Actualizar ahora' : 'Buscar actualizaciones') + '</button></div>' +
+      (MV.autoActualiza ? '<span class="muted">Se actualiza sola al abrir</span>' : '<button class="btn f" data-act="checkUpdate">' + IC.refresh + (MV.pendingUpdate ? 'Actualizar ahora' : 'Buscar actualizaciones') + '</button>') + '</div>' +
       '<p>Reproductor de listas IPTV para Android TV, celular y tablet. MiVibra TV no incluye ni vende contenido: reproduce las listas que tú agregas y canales gratuitos públicos.</p>' +
       '<h3>Licencias y créditos</h3><p style="font-size:13px;line-height:1.6">Código de MiVibra TV: GPL-3.0 · Emulación: LibretroDroid y núcleos libretro (GPL; algunos núcleos solo permiten uso no comercial) · Avatares: alohe/avatars (MIT) · Reproductor: AndroidX Media3 (Apache 2.0) · Servidor del mando: NanoHTTPD (BSD) · Código QR: qrcode-generator (MIT) · Canales gratis: Free-TV/IPTV e iptv-org · Fichas: TMDB y MyAnimeList (Jikan) · Cine clásico: Internet Archive · Freedoom (BSD) · Íconos de consolas: KyleBing/retro-game-console-icons (CC BY 4.0) · Marcos de consolas: libretro/overlay-borders (MIT; colecciones Nosh01 y NyNy77).</p>' +
       '<p style="font-size:12px">Este producto usa la API de TMDB pero no está respaldado ni certificado por TMDB.</p></div>';
@@ -3897,6 +3910,8 @@
    * o = { title, it, list: [{url, name, ua, ref}], addon: () => Promise<{type,id}|null>, opts }
    */
   function smartPick(o) {
+    // Si se acaba de elegir fuente para este mismo título, no se vuelve a abrir la ventana (toques dobles)
+    if (MV._spLast && MV._spLast.t === o.title && Date.now() - MV._spLast.at < 2500) return Promise.reject(new Error('repetido'));
     var SRC = [], done = false, best = -1, touched = false, addonsDone = !o.addon, probing = 0, qi = 0, BUSY = {};
     // cuenta de un enlace Xtream (servidor + usuario): de a una prueba por cuenta
     function acctOf(u) { var m = /^https?:\/\/([^\/]+)\/(?:movie|series|live)\/([^\/]+)\//i.exec(String(u || '')); return m ? (m[1] + '|' + m[2]).toLowerCase() : ''; }
@@ -4028,7 +4043,13 @@
     }
     return new Promise(function (resolve, reject) {
       MV._spPick = function (i) {
-        var x = SRC[+i]; if (!x) return; done = true; MV.closeModal(true);
+        var x = SRC[+i]; if (!x) return; done = true;
+        // El toque que eligió la fuente no debe caer en el capítulo o botón que queda debajo al cerrarse (volvía a abrir esta ventana)
+        var until = Date.now() + 900, blk = function (ev) { if (Date.now() < until) { ev.stopPropagation(); ev.preventDefault(); } };
+        ['click', 'pointerup', 'touchend', 'mouseup'].forEach(function (t) { document.addEventListener(t, blk, true); });
+        setTimeout(function () { ['click', 'pointerup', 'touchend', 'mouseup'].forEach(function (t) { document.removeEventListener(t, blk, true); }); }, 950);
+        MV._spLast = { t: o.title, at: Date.now() };
+        MV.closeModal(true);
         // Las demás quedan de respaldo: primero las que respondieron
         var rest = SRC.filter(function (y) { return y !== x; }).sort(function (a, b) { return (b.ok ? 1 : 0) - (a.ok ? 1 : 0); }).map(function (y) { return y.url; });
         resolve({ url: x.url, ua: x.ua || '', ref: x.ref || '', lid: x.lid || '', src: x.src || '', alts: rest.slice(0, 8) });
@@ -5258,6 +5279,7 @@
       MV.savePrefs(); MV.streamReset(); MV.toast('Claves de Twitch y Kick guardadas');
     },
     saveSgdbKey: function () { P.sgdbKey = document.getElementById('sgdbKey').value.trim(); MV.savePrefs(); MV.save('sgdbArt', {}); MV.toast(P.sgdbKey ? 'Clave de SteamGridDB guardada: los juegos tendrán fondos y logos' : 'Clave quitada'); },
+    saveTtsKey: function () { P.ttsKey = document.getElementById('ttsKey').value.trim(); MV.savePrefs(); if (A && A.ttsSetKey) try { A.ttsSetKey(P.ttsKey); } catch (e) {} MV.toast(P.ttsKey ? 'Clave de voces de Google guardada: elígelas en el lector › Voz' : 'Clave borrada'); },
     saveYtKey: function () { P.ytKey = document.getElementById('ytKey').value.trim(); MV.savePrefs(); YT.key = ''; YT.list = null; MV.toast('Clave de YouTube guardada'); },
     saveSaKey: function () { P.saKey = document.getElementById('saKey').value.trim(); P.saCountry = (document.getElementById('saCountry').value.trim() || 'co').toLowerCase().slice(0, 2); MV.savePrefs(); MV.toast('Clave guardada: las fichas mostrarán dónde verlo'); },
     openSa: function (u) { if (!u) return; if (A && A.openExternal) A.openExternal(u); else window.open(u, '_blank'); },
@@ -5746,6 +5768,12 @@
       '<div class="btns"><button class="btn f" data-act="tmdbTrailer" data-arg="' + esc(t.key) + '" data-autofocus>' + IC.play + 'Ver tráiler</button><button class="btn ghost f" data-act="tmdbSearch" data-arg="' + esc(t.key) + '">' + IC.search + 'Buscar parecidos</button><button class="btn ghost f" data-act="closeModal">Cerrar</button></div>');
   }
 
+  // Botones de la notificación de música / lectura (Pausar, Siguiente, Detener)
+  MV.bgMedia = function (cmd) {
+    if (MV._readerMedia) { try { if (MV._readerMedia(cmd)) return; } catch (e) {} }
+    if (!MV.audio) return;
+    if (cmd === 'toggle') MV.audio.toggle(); else if (cmd === 'next') MV.audio.next(); else if (cmd === 'stop') MV.audio.stop();
+  };
   // ---------- Reproductor de audio (radio y música) ----------
   var AU = MV.audio = (function () {
     // Dos reproductores: uno normal y otro que pasa por el ecualizador (Web Audio). Si una canción de internet no permite
@@ -5773,7 +5801,16 @@
     function useEl(a) { if (el !== a) { try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {} el = a; } }
     function box() { return document.getElementById('mini'); }
     var repeat = MV.load('auRepeat', 'off'), rate = 1;
+    // Con música sonando, Android deja la app viva en segundo plano (notificación con Pausar / Siguiente / Detener)
+    var keepSig = '';
+    function keepSync() {
+      var A0 = window.Android; if (!A0 || !A0.mediaKeep) return;
+      var on = !!cur, pl = on && !el.paused, t = on ? String(cur.title || cur.name || 'Música') : '', x = on ? String(cur.artist || cur.sub || cur.group || '') : '';
+      var sig = on + '|' + pl + '|' + t + '|' + x; if (sig === keepSig) return; keepSig = sig;
+      try { A0.mediaKeep(on, t, x, pl, 'music'); } catch (e) {}
+    }
     function draw() {
+      keepSync();
       if (MV.npDraw) MV.npDraw();
       if (MV.wgMusicPaint) MV.wgMusicPaint();
       var b = box(); if (!b) return;
