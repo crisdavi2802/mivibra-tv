@@ -24,6 +24,9 @@
     // primero lo último que llegó de la nube (aunque el resto de la configuración aún no haya cargado)
     var p = MV.acct && MV.acct.partItems && MV.acct.partItems('libros'); if (p) return keep(noGone(p));
     var c = MV.acct && MV.acct.config; if (c && c.librosExtra) return keep(noGone(c.librosExtra)); return noGone(MV.load('librosExtra', []) || []); }
+  /** Texto para buscar, ya sin tildes (se prepara una vez por libro: con miles de libros cada letra trababa el buscador) */
+  var TX = {};
+  function txtOf(b) { var c = TX[b.id]; if (c && c.b === b) return c.t; c = { b: b, t: MV.norm([b.nombre, b.autor, b.categoria, b.descripcion].join(' ')) }; TX[b.id] = c; return c.t; }
   function byId(id) { return raw().filter(function (b) { return b.id === id; })[0]; }
   function saved() { return MV.load('libreriaSaved', {}) || {}; }
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -113,7 +116,7 @@
       });
     }
   }
-  function item(b) { return { key: 'lib:' + b.id, name: b.nombre, url: b.entry ? '' : b.url, entry: b.entry || undefined, packUrl: b.entry ? b.url : undefined, kind: b.tipo || 'libro', type: 'book', group: 'Librería MiVibra', poster: img(b.portada), author: b.autor || '', fromStore: 1 }; }
+  function item(b) { return { key: 'lib:' + b.id, name: b.nombre, url: b.entry ? '' : b.url, entry: b.entry || undefined, packUrl: b.entry ? b.url : undefined, kind: b.tipo || 'libro', type: 'book', group: 'Librería MiVibra', poster: img(b.portada), author: b.autor || '', pages: b.paginas || '', fromStore: 1 }; }
   /** Los que el usuario guardó: aparecen en Lectura como cualquier otro libro. */
   MV.libreriaSaved = function () { var s = saved(); return raw().filter(function (b) { return s[b.id]; }).map(function (b) { return item(filled(b)); }); };
 
@@ -130,10 +133,11 @@
       var q = document.getElementById('lbQ');
       if (q) q.addEventListener('input', function () { clearTimeout(q.t); q.t = setTimeout(function () { Q = q.value.trim(); MV.rerender(); var n = document.getElementById('lbQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 450); });
     };
-    var all = raw(), cats = ['Todas'].concat(all.map(function (b) { return b.categoria; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }));
+    var all = raw(), cats = ['Todas'], seenC = {};
+    all.forEach(function (b) { var c = b.categoria; if (c && !seenC[c]) { seenC[c] = 1; cats.push(c); } });
     if (cats.indexOf(cat) < 0) cat = 'Todas';
     var w = Q ? MV.norm(Q).split(' ').filter(Boolean) : [];
-    var list = all.filter(function (b) { if (w.length) { var t = MV.norm([b.nombre, b.autor, b.categoria, b.descripcion].join(' ')); if (!w.every(function (x) { return t.indexOf(x) >= 0; })) return false; } return cat === 'Todas' || b.categoria === cat; }).map(function (b) { var f = filled(b); if (!f.portada || !f.descripcion) want(b); return f; });
+    var list = all.filter(function (b) { if (w.length) { var t = txtOf(b); if (!w.every(function (x) { return t.indexOf(x) >= 0; })) return false; } return cat === 'Todas' || b.categoria === cat; }).map(filled);
     // Filtros: categoría, autor, tipo (libro, cómic, manga…) e idioma; y el orden
     list = MV.flt ? MV.flt.apply('lib', list, [
       { key: 'cat', label: 'Categoría', of: function (b) { return b.categoria; } },
@@ -149,7 +153,7 @@
       (Q && isAdmin() ? '<p class="muted" style="margin:0 0 12px">' + (list.length ? list.length + (list.length === 1 ? ' libro' : ' libros') + ' para “' + esc(Q) + '”' : '') + '</p>' : '') +
       (MV.flt ? MV.flt.bar('lib') : '') + (isAdmin() && MV.flt && MV.flt.active('lib') ? '<p class="muted" style="margin:-6px 0 12px">' + list.length + (list.length === 1 ? ' libro' : ' libros') + '</p>' : '') +
       (isAdmin() && all.length ? (SEL ? '<div class="lb-selbar"><b><span id="lbSelN">' + Object.keys(SEL).length + '</span> seleccionados</b><button class="btn ghost sm f" data-act="lbPickAll">Seleccionar los visibles</button><button class="btn ghost sm f" data-act="lbPickNone">Ninguno</button><button class="btn sm f danger" data-act="lbDelSel">Eliminar</button><button class="btn ghost sm f" data-act="lbSelect">Cancelar</button></div>' : '<div class="lb-selbar off"><button class="btn ghost sm f" data-act="lbSelect">Seleccionar varios</button></div>') : '') +
-      (list.length ? '<div class="lb-grid">' + (LASTLIST = list).slice(0, LIM).map(function (b) { return '<div class="lb-wrap"><button class="lb-card f' + (SEL && SEL[b.id] ? ' picked' : '') + '" data-act="' + (SEL ? 'lbPick' : 'lbOpen') + '" data-arg="' + esc(b.id) + '">' + cover(b) + '<span>' + esc(b.autor || KIND[b.tipo] || '') + '</span></button>' + (isAdmin() && !SEL ? '<button class="td-del lb-del f" data-act="lbRemove" data-arg="' + esc(b.id) + '" aria-label="Eliminar de la Librería">✕</button>' : '') + '</div>'; }).join('') + '</div>' + (list.length > LIM ? '<div class="btns" style="justify-content:center;margin:16px 0"><button class="btn ghost f" data-act="lbMore">Ver más (' + (list.length - LIM).toLocaleString('es') + ' restantes)</button></div>' : '')
+      (list.length ? '<div class="lb-grid">' + (LASTLIST = list).slice(0, LIM).map(function (b) { if (!b.portada || !b.descripcion) want(b); return '<div class="lb-wrap"><button class="lb-card f' + (SEL && SEL[b.id] ? ' picked' : '') + '" data-act="' + (SEL ? 'lbPick' : 'lbOpen') + '" data-arg="' + esc(b.id) + '">' + cover(b) + '<span>' + esc(b.autor || KIND[b.tipo] || '') + '</span></button>' + (isAdmin() && !SEL ? '<button class="td-del lb-del f" data-act="lbRemove" data-arg="' + esc(b.id) + '" aria-label="Eliminar de la Librería">✕</button>' : '') + '</div>'; }).join('') + '</div>' + (list.length > LIM ? '<div class="btns" style="justify-content:center;margin:16px 0"><button class="btn ghost f" data-act="lbMore">Ver más (' + (list.length - LIM).toLocaleString('es') + ' restantes)</button></div>' : '')
         : Q ? '<p class="muted">No encontré “' + esc(Q) + '” en la Librería.</p>' : MV.flt && MV.flt.active('lib') ? '<p class="muted">Ningún libro con esos filtros.</p>' : '<p class="muted">' + (isAdmin() ? 'Todavía no hay libros. Toca «Publicar libro» para agregar el primero: lo verán todos tus usuarios.' : 'Pronto habrá libros aquí.') + '</p>');
   };
 
@@ -453,7 +457,7 @@
   }
   function localForm() {
     LOCAL_PICK = [];
-    MV.modal('<h2>Subir libros del celular</h2><p class="muted">Elige los archivos (EPUB, PDF o CBZ). Se suben a tu almacenamiento de Firebase y se publican en la Librería con su portada e información buscada sola. Sube solo libros que puedas compartir (por ejemplo, de dominio público).</p>' +
+    MV.modal('<h2>Subir libros del celular</h2><p class="muted">Elige los archivos (EPUB, PDF o CBZ). Se suben a tu Firebase Storage (si no lo tienes activo, usa «carpeta en la nube» o «Telegram») y se publican en la Librería con su portada e información buscada sola. Sube solo libros que puedas compartir (por ejemplo, de dominio público).</p>' +
       '<div class="btns" style="justify-content:flex-start"><button class="btn ghost f" data-act="lbLocalPick">Elegir archivos</button></div><p id="lbloc-n" class="muted" style="margin:6px 0 0">Ningún archivo elegido</p>' +
       '<label class="muted" style="display:block;margin:10px 0 4px;font-size:13px">Categoría (opcional)</label><input class="in f" id="lbfd-cat" value="' + esc(FDC.cat || '') + '">' +
       '<label class="muted" style="display:block;margin:10px 0 4px;font-size:13px">Créditos y licencia</label><input class="in f" id="lbfd-cred" value="Dominio público">' +
@@ -484,7 +488,7 @@
           return new Promise(function (res, rej) {
             var ref = st.ref(path), task = ref.put(blob, { contentType: ct, customMetadata: { by: uid } });
             task.on('state_changed', function (sn) { if (sn.totalBytes) msg('Subiendo ' + k + ' de ' + files.length + ': ' + f.name + ' · ' + Math.round(sn.bytesTransferred * 100 / sn.totalBytes) + '%'); },
-              function (e) { rej(new Error(/unauthorized|permission/i.test(e.code || e.message || '') ? 'Firebase no dejó subir: publica las reglas de Storage (storage.rules del repositorio, con tu correo)' : (e.message || 'No se pudo subir'))); },
+              function (e) { rej(new Error(/bucket|project-not-found|retry-limit|unknown|404/i.test(e.code || e.message || '') ? 'Tu Firebase no tiene Storage activo. Publica los libros desde una carpeta en la nube o desde tu canal de Telegram: no lo necesitan.' : /unauthorized|permission/i.test(e.code || e.message || '') ? 'Firebase no dejó subir: publica las reglas de Storage (storage.rules del repositorio, con tu correo)' : (e.message || 'No se pudo subir'))); },
               function () { ref.getDownloadURL().then(function (u) { up.push({ url: u, title: f.name }); res(); }, rej); });
           });
         }).then(next);

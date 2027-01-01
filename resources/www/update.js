@@ -2,7 +2,8 @@
    y la descarga e instala con un toque. Si el mensaje del cambio incluye [obligatoria], no se puede posponer. */
 (function () {
   'use strict';
-  var REPO = 'simank19/mivibra-tv';
+  var LINUX = !!(MV.device && MV.device.linux);
+  var REPO = LINUX ? 'crisdavi2802/mivibra-tv' : 'simank19/mivibra-tv';
   var checking = false, shownFor = 0, lastCheck = 0;
   var PC = !!(MV.device && MV.device.desktop);
   // Samsung / LG: la app se actualiza sola al abrir (toma la versión publicada), así que no hay avisos ni campana
@@ -14,16 +15,37 @@
 
   // Televisor (Android TV / Google TV): recibe la app de TV, más liviana
   var TVAPK = !!(MV.device && (MV.device.tv || MV.device.flavor === 'tv'));
+  function linuxAsset(assets, n) {
+    var pkg = (MV.device && MV.device.pkg) || '';
+    var names = {
+      appimage: 'MiVibraTV-Linux-1.0.' + n + '-x86_64.AppImage',
+      deb:      'MiVibraTV-Linux-1.0.' + n + '-amd64.deb',
+      rpm:      'MiVibraTV-Linux-1.0.' + n + '-x86_64.rpm',
+      pacman:   'MiVibraTV-Linux-1.0.' + n + '-x64.pacman',
+      flatpak:  'MiVibraTV-Linux-1.0.' + n + '-x86_64.flatpak'
+    };
+    var want = names[pkg];
+    if (want) { var a = assets.find(function (x) { return x.name === want; }); if (a) return a; }
+    // Fallback: AppImage, luego el primer paquete Linux.
+    return assets.find(function (x) { return /\.AppImage$/i.test(x.name); })
+      || assets.find(function (x) { return /MiVibraTV-Linux-.*\.(deb|rpm|pacman|flatpak)$/i.test(x.name); })
+      || null;
+  }
   /** Plan B si la API de GitHub falla o llega al límite: la página de novedades (releases.atom). */
   function fetchFromFeed() {
     return MV.getText('https://github.com/' + REPO + '/releases.atom').then(function (t) {
-      var m = t.match(/releases\/tag\/build-(\d+)/);
+      var m = t.match(LINUX ? /releases\/tag\/linux-1\.0\.(\d+)/ : /releases\/tag\/build-(\d+)/);
       if (!m) throw new Error('Sin versiones publicadas');
       var n = +m[1];
       var notes = ((t.split('<entry>')[1] || '').match(/<content[^>]*>([\s\S]*?)<\/content>/) || ['', ''])[1]
         .replace(/&lt;[^&]*&gt;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s{2,}/g, ' ').trim();
-      var file = PC ? 'MiVibraTV-PC-' + n + '.exe' : (TVAPK ? 'MiVibraTV-TV-' : 'MiVibraTV-') + n + '.apk';
-      return { version: n, url: 'https://github.com/' + REPO + '/releases/download/build-' + n + '/' + file, size: 0, notes: notes, mandatory: /\[obligatoria\]/i.test(notes) };
+      var tag = LINUX ? ('linux-1.0.' + n) : ('build-' + n);
+      var file = LINUX
+        ? ((linuxAsset([], n) || {}).name || ('MiVibraTV-Linux-1.0.' + n + '-x86_64.AppImage'))
+        : (PC ? 'MiVibraTV-PC-' + n + '.exe' : (TVAPK ? 'MiVibraTV-TV-' : 'MiVibraTV-') + n + '.apk');
+      // Para Linux preferimos el paquete instalado; si no hay lista de assets en feed, usamos AppImage.
+      if (LINUX) { var pkg = (MV.device && MV.device.pkg) || 'appimage'; var names = { appimage: '-x86_64.AppImage', deb: '-amd64.deb', rpm: '-x86_64.rpm', pacman: '-x64.pacman', flatpak: '-x86_64.flatpak' }; file = 'MiVibraTV-Linux-1.0.' + n + (names[pkg] || '-x86_64.AppImage'); }
+      return { version: n, url: 'https://github.com/' + REPO + '/releases/download/' + tag + '/' + file, size: 0, notes: notes, mandatory: /\[obligatoria\]/i.test(notes) };
     });
   }
   function fetchLatest() {
@@ -34,13 +56,18 @@
     return MV.getText('https://api.github.com/repos/' + REPO + '/releases/latest', { Accept: 'application/vnd.github+json' }).then(function (t) {
       var r = JSON.parse(t);
       var n = +(String(r.tag_name || '').replace(/\D+/g, '')) || 0;
+      var notes = String(r.body || '').replace(/Co-Authored-By:.*$/gim, '').replace(/Claude-Session:.*$/gim, '').trim();
+      if (LINUX) {
+        var asset = linuxAsset(r.assets || [], n);
+        if (!n || !asset) { var er = new Error('Todavía no hay paquete Linux publicado para esta versión'); er.noFile = true; throw er; }
+        return { version: n, url: asset.browser_download_url, size: asset.size || 0, notes: notes, mandatory: /\[obligatoria\]/i.test(notes), date: r.published_at, asset: asset.name };
+      }
       // En el PC se busca el instalador .exe; en Android, la APK
       // Cada equipo recibe su app: el televisor la de TV y el celular la de celular (mismo identificador: se instala encima)
       var apks = (r.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); });
       var apk = PC ? (r.assets || []).find(function (a) { return /\.exe$/i.test(a.name); })
         : (apks.filter(function (a) { return TVAPK ? /-TV-\d+\.apk$/i.test(a.name) : !/-TV-\d+\.apk$/i.test(a.name); })[0] || apks[0]);
-      if (!n || !apk) { var er = new Error(PC ? 'Todavía no hay instalador para PC en esta versión' : 'No hay APK publicada'); er.noFile = PC; throw er; }
-      var notes = String(r.body || '').replace(/Co-Authored-By:.*$/gim, '').replace(/Claude-Session:.*$/gim, '').trim();
+      if (!n || !apk) { var er2 = new Error(PC ? 'Todavía no hay instalador para PC en esta versión' : 'No hay APK publicada'); er2.noFile = PC; throw er2; }
       return { version: n, url: apk.browser_download_url, size: apk.size || 0, notes: notes, mandatory: /\[obligatoria\]/i.test(notes), date: r.published_at };
     });
   }
@@ -115,6 +142,11 @@
         return;
       }
       fill.style.width = '100%';
+      if (LINUX) {
+        if (r && r.installed) { txt.textContent = 'Actualización descargada. MiVibra TV se cerrará y abrirá la versión nueva.'; go.textContent = 'Actualizando…'; return; }
+        if (r && r.downloaded) { txt.textContent = 'Paquete descargado en: ' + (r.path || 'Descargas') + '. Instálalo para completar la actualización.'; go.textContent = 'Descargado'; return; }
+        txt.textContent = 'Descarga lista. Revisa tu carpeta de descargas para instalar la nueva versión.'; go.textContent = 'Listo'; return;
+      }
       if (PC) { txt.textContent = 'Instalando… MiVibra TV se cerrará y se abrirá sola con la versión nueva.'; go.textContent = 'Instalando…'; return; }
       txt.textContent = 'Listo. Confirma la instalación en la ventana de Android.';
       go.disabled = false; go.textContent = 'Abrir instalador otra vez';

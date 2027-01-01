@@ -14,6 +14,20 @@ const { spawn, spawnSync } = require('child_process');
 // programas del sistema (VLC, mpv, emuladores, RetroArch) ni leer el HOME.
 // Se usan el reproductor interno, EmulatorJS y los binarios empaquetados.
 const IS_FLATPAK = process.env.MIVIBRA_FLATPAK === '1';
+function linuxPkg() {
+  if (process.platform !== 'linux') return '';
+  if (IS_FLATPAK) return 'flatpak';
+  if (process.env.APPIMAGE) return 'appimage';
+  try {
+    const exe = process.execPath || '';
+    const r = (cmd, args) => { try { const p = require('child_process').spawnSync(cmd, args, { encoding: 'utf8', timeout: 1500 }); return p.status === 0; } catch (e) { return false; } };
+    if (r('dpkg', ['-S', exe])) return 'deb';
+    if (r('rpm', ['-qf', exe])) return 'rpm';
+    if (r('pacman', ['-Qo', exe])) return 'pacman';
+  } catch (e) {}
+  return 'appimage';
+}
+const LINUX_PKG = linuxPkg();
 
 const net = require('./lib/net');
 const mega = require('./lib/mega');
@@ -785,7 +799,54 @@ const ASYNC = {
   },
   async installUpdate(id, url) {
     if (process.platform !== 'win32') {
-      return reply(id, false, 'Las actualizaciones automáticas no están disponibles en este port para Linux. Descarga la versión nueva desde la página oficial de MiVibra TV o desde donde obtuviste este paquete.');
+      // Linux: descarga la última versión desde GitHub Releases (crisdavi2802/mivibra-tv).
+      try {
+        const name = path.basename(String(url || '').split('?')[0]) || ('MiVibraTV-Linux-update');
+        const dlDir = path.join(os.homedir(), 'Descargas');
+        const destDir = fs.existsSync(dlDir) ? dlDir : os.tmpdir();
+        const f = path.join(destDir, name);
+        try { fs.unlinkSync(f); } catch (e) {}
+        const code = await net.download(url, f, {}, (p) => progress(id, p), false);
+        if (code >= 400 || !fs.existsSync(f) || fs.statSync(f).size < 1000000) throw new Error('La descarga falló (' + code + ')');
+        // AppImage: reemplazo directo y relanzado (actualización automática real).
+        if (LINUX_PKG === 'appimage') {
+          try { fs.chmodSync(f, 0o755); } catch (e) {}
+          const current = process.env.APPIMAGE || '';
+          if (current && fs.existsSync(current) && path.resolve(current) !== path.resolve(f)) {
+            try {
+              const backup = current + '.old';
+              try { fs.unlinkSync(backup); } catch (e) {}
+              fs.copyFileSync(f, backup);
+              fs.copyFileSync(f, current);
+              try { fs.chmodSync(current, 0o755); } catch (e) {}
+              try { fs.unlinkSync(f); } catch (e) {}
+              reply(id, true, { installed: true, path: current });
+              setTimeout(() => { spawn(current, [], { detached: true, stdio: 'ignore' }).unref(); app.quit(); }, 600);
+              return;
+            } catch (e) {
+              // Si no se pudo reemplazar (ej. sin permisos), se deja en Descargas y se ejecuta.
+            }
+          }
+          reply(id, true, { installed: true, path: f });
+          setTimeout(() => { spawn(f, [], { detached: true, stdio: 'ignore' }).unref(); app.quit(); }, 600);
+          return;
+        }
+        // Flatpak/deb/rpm/pacman: descarga lista; abrir instalador/carpeta.
+        if (LINUX_PKG === 'flatpak') {
+          // Intentar instalación de usuario automática; si falla, dejar el archivo.
+          try {
+            const ok = await new Promise((resolve) => {
+              const p = spawn('flatpak', ['install', '--user', '-y', f], { stdio: 'ignore' });
+              p.on('error', () => resolve(false));
+              p.on('close', (code) => resolve(code === 0));
+            });
+            if (ok) { reply(id, true, { installed: true, path: f }); setTimeout(() => { app.relaunch(); app.quit(); }, 800); return; }
+          } catch (e) {}
+        }
+        try { shell.showItemInFolder(f); } catch (e) { shell.openPath(destDir).catch(() => {}); }
+        reply(id, true, { downloaded: true, path: f });
+      } catch (e) { reply(id, false, e.message || 'No se pudo actualizar'); }
+      return;
     }
     const f = path.join(os.tmpdir(), 'MiVibraTV-Instalador.exe');
     try { fs.unlinkSync(f); } catch (e) {}
@@ -897,7 +958,7 @@ const SYNC = {
   deviceInfo() {
     const ramMb = Math.round(os.totalmem() / 1048576);
     const osName = process.platform === 'win32' ? 'Windows' : process.platform === 'linux' ? 'Linux' : process.platform;
-    return JSON.stringify({ tv: false, touch: false, desktop: true, ramMb, lowRam: ramMb < 4096, model: 'PC ' + osName, sdk: 0, abi: process.arch, version: VERSION, versionCode: VERSION_CODE, external: IS_FLATPAK ? DATA : os.homedir(), cores: os.cpus().length, maxMhz: Math.max(0, ...os.cpus().map((c) => c.speed || 0)) });
+    return JSON.stringify({ tv: false, touch: false, desktop: true, linux: process.platform === 'linux', flatpak: IS_FLATPAK, pkg: LINUX_PKG, ramMb, lowRam: ramMb < 4096, model: 'PC ' + osName, sdk: 0, abi: process.arch, version: VERSION, versionCode: VERSION_CODE, external: IS_FLATPAK ? DATA : os.homedir(), cores: os.cpus().length, maxMhz: Math.max(0, ...os.cpus().map((c) => c.speed || 0)) });
   },
   appsInstalled() { return '{}'; },
   /** Dirección para ver un archivo del equipo en la interfaz (fotos). */
