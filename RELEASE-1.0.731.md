@@ -8,6 +8,10 @@ Repositorio: [`crisdavi2802/mivibra-tv`](https://github.com/crisdavi2802/mivibra
 [`simank19/mivibra-tv`](https://github.com/simank19/mivibra-tv). El código del port vive en la rama
 `linux-1.0.731`.
 
+## Aviso
+
+El desarrollador oficial de MiVibra TV publica versiones nuevas con mucha frecuencia. Este port para Linux lo mantengo en mi tiempo libre, así que puede que no salga una versión Linux por cada versión oficial; aun así, intento mantenerlo actualizado lo antes posible.
+
 ## Novedades de la 1.0.731
 
 - Base actualizada al oficial **build-731** (`simank19/mivibra-tv`, commit `4611e56`).

@@ -7,6 +7,10 @@ No se añaden listas M3U, recursos, canales, addons ni contenido de terceros: la
 originales se mantienen intactos. Solo se adaptan las rutas y los programas del sistema a Linux, y se
 incorporan optimizaciones técnicas de bajo consumo (patrones de Xuper Desktop y Cactus TV Linux).
 
+## Aviso sobre actualizaciones
+
+El desarrollador oficial de MiVibra TV publica versiones nuevas con mucha frecuencia. Este port para Linux lo mantengo en mi tiempo libre, así que puede que no salga una versión Linux por cada versión oficial; aun así, intento mantenerlo actualizado lo antes posible. La app también puede buscar la última versión publicada en este repositorio desde Ajustes.
+
 ## Descargas
 
 Los instaladores están en la release [`linux-1.0.731`](https://github.com/crisdavi2802/mivibra-tv/releases/tag/linux-1.0.731):
